@@ -86,3 +86,21 @@ describe("Engine (real Stockfish lite)", () => {
     expect(b.lines.map((l) => [l.pv[0], l.score])).toEqual(a.lines.map((l) => [l.pv[0], l.score]));
   });
 }, 60_000);
+
+describe("recorded Brilliant and Great positions still hold for real Stockfish", () => {
+  const engine = createNodeEngine();
+  afterAll(() => engine.terminate());
+  const at = (fen: string) => engine.analyse(fen, { nodes: 200_000, multipv: 2, fresh: true });
+  it("Rxh6+ is mate in 2 and the next best is about equal", async () => {
+    const r = await at("1q4rk/6p1/4N2p/8/8/7R/5PP1/6KR w - - 0 1");
+    expect(r.lines[0].pv[0]).toBe("h3h6");
+    expect(r.lines[0].score.mate).toBe(2);
+    expect(Math.abs(r.lines[1].score.cp ?? 999)).toBeLessThan(150);
+  }, 60_000);
+  it("Ne6 is the only move that stops mate", async () => {
+    const r = await at("6k1/2r2p1p/5PpQ/2n5/8/7P/5PP1/6K1 b - - 0 1");
+    expect(r.lines[0].pv[0]).toBe("c5e6");
+    expect(r.lines[0].score.cp).toBeGreaterThan(-150);
+    expect(r.lines[1].score.mate).toBeLessThan(0);
+  }, 60_000);
+});

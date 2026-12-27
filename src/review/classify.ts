@@ -1,6 +1,7 @@
 import { Chess } from "chess.js";
 import { winChance } from "../engine/score";
 import type { PlyInfo } from "../lib/pgn";
+import { materialOffered } from "./material";
 import { REVIEW_SETTINGS, type ReviewSettings } from "./settings";
 import type { Label, MoveResult, PositionAnalysis } from "./types";
 
@@ -10,6 +11,8 @@ export interface ClassifyInput {
   positions: PositionAnalysis[];
   /** Number of opening plies that are book. */
   bookPlies: number;
+  /** Each player's rating from the PGN, for the Brilliant threshold. */
+  ratings?: { w?: number; b?: number };
 }
 
 /** Winning chance for the side to move in an analysed position, or from the rules if it's over. */
@@ -68,7 +71,10 @@ function pickLabel(c: Ctx): Label {
   if (new Chess(c.ply.fenBefore).moves().length === 1) return "forced";
   // 2. Book: this and every earlier move.
   if (c.i < c.input.bookPlies) return "book";
-  // 3-4. Brilliant and Great: Phase 2b.
+  // 3. Brilliant: a sound piece sacrifice.
+  if (isBrilliant(c)) return "brilliant";
+  // 4. Great: the move that decides the game, without a sacrifice.
+  if (isGreat(c)) return "great";
   // 5. Miss: the opponent's last move handed me a win and I let it go.
   if (isMiss(c)) return "miss";
   // 6. Tricky: Phase 2b.
@@ -80,6 +86,30 @@ function pickLabel(c: Ctx): Label {
   if (c.loss <= s.loss.inaccuracy) return "inaccuracy";
   if (c.loss <= s.loss.mistake) return "mistake";
   return "blunder";
+}
+
+function isBrilliant(c: Ctx): boolean {
+  const b = c.s.brilliant;
+  if (c.loss > b.maxLoss || c.after < b.minAfter) return false;
+  if (c.second === null || c.second >= b.secondBelow) return false;
+  const rating = c.input.ratings?.[c.ply.color] ?? c.s.defaultRating;
+  const need = rating < b.ratingSplit ? b.minOffer.below : b.minOffer.from;
+  return materialOffered(c.ply.fenBefore, c.ply.uci) >= need;
+}
+
+function isGreat(c: Ctx): boolean {
+  const g = c.s.great;
+  if (c.loss > g.maxLoss || c.second === null || isSimpleRecapture(c)) return false;
+  const { winning, losing } = c.s.bands;
+  const saves = c.after >= g.saveMinAfter && c.second <= losing;
+  const wins = c.after >= winning && c.second <= g.winMaxSecond;
+  return saves || wins;
+}
+
+/** Taking back on the square where the opponent just captured. */
+function isSimpleRecapture(c: Ctx): boolean {
+  const prev = c.input.plies[c.i - 1];
+  return !!prev && prev.flags.capture && c.ply.flags.capture && prev.to === c.ply.to;
 }
 
 function isMiss(c: Ctx): boolean {

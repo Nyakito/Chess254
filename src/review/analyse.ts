@@ -56,7 +56,9 @@ export function buildReview(
   settings: ReviewSettings = REVIEW_SETTINGS,
 ): StoredReview {
   const bookPlies = openings ? bookInfo(openings, game.plies.map((p) => p.fenAfter)).bookPlies : 0;
-  const moves = classifyMoves({ plies: game.plies, positions, bookPlies }, settings);
+  const elo = (k: string) => (Number(game.headers[k]) > 0 ? Number(game.headers[k]) : undefined);
+  const ratings = { w: elo("WhiteElo"), b: elo("BlackElo") };
+  const moves = classifyMoves({ plies: game.plies, positions, bookPlies, ratings }, settings);
   return {
     gameId,
     ...meta,

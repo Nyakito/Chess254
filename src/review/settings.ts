@@ -6,7 +6,7 @@
  * numbers are starting values, not chess.com's own.
  */
 export const REVIEW_SETTINGS: ReviewSettings = {
-  version: 1,
+  version: 2,
 
   engine: {
     /** Fixed node count per position, so results are repeatable. Tune for the phone. */
@@ -40,6 +40,24 @@ export const REVIEW_SETTINGS: ReviewSettings = {
     afterAtMost: 0.6,
   },
 
+  brilliant: {
+    maxLoss: 0.02,
+    /** Net material offered (pawn 1, minor 3, rook 5, queen 9), lower below `ratingSplit`. */
+    minOffer: { below: 2, from: 3 },
+    ratingSplit: 1600,
+    minAfter: 0.45,
+    /** Not already completely winning: the second-best move must be below this. */
+    secondBelow: 0.95,
+  },
+
+  great: {
+    maxLoss: 0.02,
+    /** Saves the game: `after` at least this while `second` is losing. */
+    saveMinAfter: 0.4,
+    /** Wins the game: `after` is winning while `second` is at most this. */
+    winMaxSecond: 0.6,
+  },
+
   /** When the PGN has no rating for the moving player. */
   defaultRating: 1200,
 
@@ -55,6 +73,8 @@ export interface ReviewSettings {
   bestEpsilon: number;
   loss: { excellent: number; good: number; inaccuracy: number; mistake: number };
   miss: { afterAtMost: number };
+  brilliant: { maxLoss: number; minOffer: { below: number; from: number }; ratingSplit: number; minAfter: number; secondBelow: number };
+  great: { maxLoss: number; saveMinAfter: number; winMaxSecond: number };
   defaultRating: number;
   accuracy: { a: number; k: number; b: number };
 }
