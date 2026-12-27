@@ -18,6 +18,11 @@ export interface SearchOptions {
    * searches left in the hash changes the result of a fixed-node search.
    */
   fresh?: boolean;
+  /**
+   * Play weaker, for games against the engine. Leave it out for full strength: every search
+   * without it resets the engine, so a weak game can never weaken a later review.
+   */
+  strength?: Strength;
   /** Called as the search deepens, with the current lines sorted by multipv. */
   onUpdate?: (lines: PvLine[]) => void;
   signal?: AbortSignal;
@@ -27,6 +32,12 @@ export interface SearchResult {
   lines: PvLine[];
   bestmove: string | null;
   cancelled: boolean;
+}
+
+/** Stockfish's own strength settings. `skill` is Skill Level 0-20; `elo` turns on UCI_LimitStrength. */
+export interface Strength {
+  skill?: number;
+  elo?: number;
 }
 
 interface Job {
@@ -50,6 +61,9 @@ export class Engine {
   private queue: Job[] = [];
   private current: Job | null = null;
   private multipv = 1;
+  /** The strength options last sent, so they are only sent when they change. */
+  private skill = 20;
+  private elo: number | null = null;
   private markReady!: () => void;
   private uciDone = false;
 
@@ -101,6 +115,20 @@ export class Engine {
     if (mpv !== this.multipv) {
       this.transport.send(`setoption name MultiPV value ${mpv}`);
       this.multipv = mpv;
+    }
+    const skill = job.opts.strength?.skill ?? 20;
+    const elo = job.opts.strength?.elo ?? null;
+    if (skill !== this.skill) {
+      this.transport.send(`setoption name Skill Level value ${skill}`);
+      this.skill = skill;
+    }
+    if (elo !== this.elo) {
+      if (elo === null) this.transport.send("setoption name UCI_LimitStrength value false");
+      else {
+        if (this.elo === null) this.transport.send("setoption name UCI_LimitStrength value true");
+        this.transport.send(`setoption name UCI_Elo value ${elo}`);
+      }
+      this.elo = elo;
     }
     if (job.opts.fresh) this.transport.send("ucinewgame");
     this.transport.send(`position fen ${job.fen}`);

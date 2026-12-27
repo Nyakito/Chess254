@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { Engine, type Transport } from "../../src/engine/engine";
+import { buildLevels } from "../../src/engine/levels";
 import { createNodeEngine } from "../support/nodeEngine";
 
 /** A scripted engine: replies to each command from a table. */
@@ -19,6 +20,30 @@ function fakeTransport(reply: (cmd: string) => string[]): Transport & { sent: st
 }
 
 describe("Engine (scripted)", () => {
+  it("weakens only the searches that ask, and resets to full strength afterwards", async () => {
+    const t = fakeTransport((cmd) => (cmd.startsWith("go") ? ["info depth 1 score cp 5 nodes 1 pv e2e4", "bestmove e2e4"] : handshake(cmd)));
+    const e = new Engine(t);
+    await e.analyse("a", { nodes: 10 });
+    await e.analyse("b", { nodes: 10, strength: { skill: 3 } });
+    await e.analyse("c", { nodes: 10, strength: { skill: 3 } });
+    await e.analyse("d", { movetime: 10, strength: { elo: 1700 } });
+    await e.analyse("e", { nodes: 10 });
+    expect(t.sent.filter((c) => c.startsWith("setoption"))).toEqual([
+      "setoption name Skill Level value 3",
+      "setoption name Skill Level value 20",
+      "setoption name UCI_LimitStrength value true",
+      "setoption name UCI_Elo value 1700",
+      "setoption name UCI_LimitStrength value false",
+    ]);
+  });
+
+  it("builds play levels from the engine's reported ranges", () => {
+    const spin = new Map([["Skill Level", { min: 0, max: 20, def: 20 }], ["UCI_Elo", { min: 1500, max: 2100, def: 1500 }]]);
+    const ids = buildLevels(spin).map((l) => l.id);
+    expect(ids).toEqual(["skill0", "skill3", "skill6", "elo1700", "elo2000", "full"]);
+    expect(buildLevels(new Map()).map((l) => l.id)).toEqual(["full"]);
+  });
+
   const handshake = (cmd: string) =>
     cmd === "uci" ? ["id name Fakefish", "option name UCI_Elo type spin default 1320 min 1320 max 3190", "uciok"]
       : cmd === "isready" ? ["readyok"] : [];
