@@ -61,13 +61,17 @@ export async function fetchClub(slug: string, f: Fetcher, s: Sleeper): Promise<C
   return { name: r.name, members: r.members_count, icon: r.icon };
 }
 
-/** Usernames, or null when chess.com refuses to share the list (it answers 403). */
+/** chess.com refused (403 or 404, which it has used in turn for the same club), as opposed to no internet. */
+const refused = (e: unknown) => e instanceof ChessComError && (e.kind === "not-found" || (e.kind === "server" && /\(40[34]\)/.test(e.message)));
+
+/** Usernames, or null when chess.com refuses to share the list. */
 export async function fetchClubMembers(slug: string, f: Fetcher, s: Sleeper): Promise<string[] | null> {
   try {
     const r = await getJson<Record<string, { username: string }[]>>(`${PUB}/club/${slug}/members`, f, s);
-    return [...new Set(Object.values(r).flat().map((m) => m.username.toLowerCase()))].sort();
+    const list = [...new Set(Object.values(r).flat().filter((m) => m?.username).map((m) => m.username.toLowerCase()))].sort();
+    return list.length ? list : null;
   } catch (e) {
-    if (e instanceof ChessComError && e.kind === "server" && /\(403\)/.test(e.message)) return null;
+    if (refused(e)) return null;
     throw e;
   }
 }
@@ -146,8 +150,13 @@ class Community {
     let error: string | null = null;
     try {
       if (force || !s.updatedAt || Date.now() - s.updatedAt > DAY) {
-        const club = await fetchClub(CLUB, this.fetcher, this.sleep);
-        const list = await fetchClubMembers(CLUB, this.fetcher, this.sleep);
+        let club: ClubInfo | null = null;
+        try {
+          club = await fetchClub(CLUB, this.fetcher, this.sleep);
+        } catch (e) {
+          if (!refused(e)) throw e;
+        }
+        const list = club ? await fetchClubMembers(CLUB, this.fetcher, this.sleep) : null;
         await this.save({ club, clubMembers: list ?? [], hidden: list === null, updatedAt: Date.now() });
       }
       const stale = this.saved!.clubMembers.filter((u) => force || !s.members[u] || Date.now() - s.members[u].fetchedAt > DAY);
