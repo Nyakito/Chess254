@@ -4,6 +4,7 @@ import { App } from "./App";
 import "./styles.css";
 import { App as NativeApp } from "@capacitor/app";
 import { isNative } from "./lib/native";
+import { listenForShares } from "./lib/share";
 
 // Android's back button walks back through the app's screens, and closes it from the home screen.
 if (isNative()) {
@@ -12,6 +13,8 @@ if (isNative()) {
     else void NativeApp.exitApp();
   });
 }
+
+listenForShares();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

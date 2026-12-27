@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type Color } from "../db";
 import { PgnError, gameTitle, parseGame, splitPgn, type ParsedGame } from "../lib/pgn";
 import { savePastedGame, sideFromNames } from "../lib/pasteGame";
 import { navigate } from "../lib/router";
 import { OPERA_GAME } from "../lib/samples";
+import { chessComGameId, takeSharedText } from "../lib/share";
 
 /** Paste a PGN or open a .pgn file. Works with no internet, even if syncing fails. */
 export function PasteScreen() {
@@ -40,6 +41,20 @@ export function PasteScreen() {
     if (games.length === 1) return void open(games[0].pgn, games[0].game);
     setChoices(games);
   }
+
+  // A game shared from another app lands here.
+  useEffect(() => {
+    const t = takeSharedText();
+    if (!t) return;
+    setText(t);
+    if (chessComGameId(t) && splitPgn(t).every((p) => !/\d\.\s*\S/.test(p))) {
+      setError("That's a link to a chess.com game that isn't on this device yet. Sync your games and share it again, or in the chess.com app share the game's PGN instead.");
+      return;
+    }
+    load(t);
+    // Once, when the screen opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function onFile(f: File | undefined) {
     if (!f) return;

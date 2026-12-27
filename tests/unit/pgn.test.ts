@@ -38,3 +38,15 @@ describe("PGN", () => {
     expect(() => parseGame("1. e4 e5 2. Ke3")).toThrow(/Ke3/);
   });
 });
+
+describe("shared chess.com links", () => {
+  it("finds the game id in the link shapes chess.com uses", async () => {
+    const { chessComGameId } = await import("../../src/lib/share");
+    expect(chessComGameId("https://www.chess.com/game/live/123456789")).toBe("123456789");
+    expect(chessComGameId("Look: https://www.chess.com/game/daily/555?move=3")).toBe("555");
+    expect(chessComGameId("https://www.chess.com/live/game/42")).toBe("42");
+    expect(chessComGameId("https://www.chess.com/analysis/game/live/77")).toBe("77");
+    expect(chessComGameId("https://www.chess.com/de/game/live/88")).toBe("88");
+    expect(chessComGameId("https://www.chess.com/member/someone")).toBeNull();
+  });
+});

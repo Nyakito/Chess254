@@ -28,6 +28,8 @@ return {
         start_url: base,
         scope: base,
         display: "standalone",
+        // Share a PGN to the installed app from another app. The app reads ?text= at start-up.
+        share_target: { action: base, method: "GET", params: { title: "title", text: "text", url: "url" } },
         background_color: "#302e2b",
         theme_color: "#302e2b",
         icons: [
