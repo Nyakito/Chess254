@@ -155,3 +155,6 @@ export const ENDGAME_LESSONS: Lesson[] = [
 
 /** Puzzle themes for endgame practice, from the Lichess puzzle data. */
 export const ENDGAME_THEMES = ["pawnEndgame", "rookEndgame", "bishopEndgame", "knightEndgame", "queenEndgame"];
+
+/** Where passed tasks are kept: "lesson:task" → when it was first passed. */
+export const LESSONS_PASSED_KEY = "lessonsPassed";

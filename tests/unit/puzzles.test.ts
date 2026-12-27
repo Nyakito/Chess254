@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bandsNear, checkMove, pickPuzzle, solverColor, type Puzzle, type PuzzleMeta } from "../../src/puzzles/puzzles";
+import { bandsNear, checkMove, pickPuzzle, solverColor, themeName, type Puzzle, type PuzzleMeta } from "../../src/puzzles/puzzles";
 import { expected, newRating, ratePuzzle, rushTarget } from "../../src/puzzles/rating";
 
 // Black's first move b6 is the opponent's; then White has two mates: Qe8# (listed) and Ra8#.
@@ -66,7 +66,7 @@ describe("picking puzzles", () => {
   const files: Record<string, unknown> = {
     "r1400.json": [["a", MATE.fen, "b7b6 e3e8", 1450, [0]], ["b", MATE.fen, "b7b6 e3e8", 1420, [1]]],
     "r1500.json": [["c", MATE.fen, "b7b6 e3e8", 1550, [1]]],
-    "r1600.json": [["d", MATE.fen, "b7b6 e3e8", 1620, [0]]],
+    "r1600.json": [["d", MATE.fen, "b7b6 e3e8", 1620, [0, 1]]],
   };
   afterEach(() => vi.unstubAllGlobals());
   function stubFetch() {
@@ -87,6 +87,12 @@ describe("picking puzzles", () => {
     const fork = await pickPuzzle(meta, { rating: 1550, theme: "fork", seen: new Set(), random: () => 0 });
     expect(fork?.themes).toContain("fork");
     expect(fork?.moves).toEqual(["b7b6", "e3e8"]);
+  });
+
+  it("combines themes with +: every one must match", async () => {
+    stubFetch();
+    expect((await pickPuzzle(meta, { rating: 1450, theme: "fork+pin", seen: new Set() }))?.id).toBe("d");
+    expect(themeName("middlegame+sacrifice")).toBe("Middlegame: Sacrifice");
   });
 
   it("repeats a seen puzzle rather than showing nothing", async () => {

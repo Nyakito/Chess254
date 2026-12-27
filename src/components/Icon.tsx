@@ -11,12 +11,16 @@ const PATHS: Record<string, string> = {
   arrow: "M9 5l7 7-7 7-1.4-1.4 5.6-5.6-5.6-5.6z",
   book: "M4 4.5C6.5 3.3 9.3 3.4 11 5v15c-1.7-1.4-4.5-1.6-7-.5zm16 0c-2.5-1.2-5.3-1.1-7 .5v15c1.7-1.4 4.5-1.6 7-.5z",
   spark: "M12 2l2 6 6 2-6 2-2 6-2-6-6-2 6-2z",
+  king: "M11 1.5h2v2h2v2h-2v2.2a4.5 4.5 0 0 1 3.5 7.4l.8 3.4H6.7l.8-3.4A4.5 4.5 0 0 1 11 7.7V5.5H9v-2h2zM6 20h12v2.5H6z",
+  target: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z",
 };
+/** Icons drawn as rings, which need the even-odd fill rule. */
+const EVENODD = new Set(["target"]);
 
 export function Icon({ name, size = 24 }: { name: keyof typeof PATHS | string; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="currentColor" d={PATHS[name] ?? PATHS.spark} />
+      <path fill="currentColor" fillRule={EVENODD.has(name) ? "evenodd" : undefined} d={PATHS[name] ?? PATHS.spark} />
     </svg>
   );
 }

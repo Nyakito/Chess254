@@ -387,7 +387,7 @@ Finish, test and show me each phase before starting the next.
 4. **Puzzles:** the data script, rated and themed modes, and rush. Built in v0.4.0.
 5. **My mistakes:** puzzles from my games, with spaced repetition.
 6. **Openings:** browsing, learning lines and my openings. Built in v0.5.0.
-7. **Endgame and middlegame.**
+7. **Endgame and middlegame.** Built: seven endgame lessons, seven middlegame lessons with Play it out at eight levels, and themed puzzles for both.
 8. **Progress, offline use, installing on my phone, and the share target.** Then publish it, as described below.
 
 ## Publishing on GitHub

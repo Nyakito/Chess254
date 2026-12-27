@@ -21,7 +21,7 @@ export type Verdict =
   | { state: "failed"; why: string };
 
 /** Ended by the rules? Then who won, from my side. */
-function ruleEnd(c: Chess, me: "w" | "b"): Verdict | null {
+function ruleEnd(c: Chess, me: "w" | "b"): Exclude<Verdict, { state: "playing" }> | null {
   if (c.isCheckmate()) {
     return c.turn() === me ? { state: "failed", why: "Checkmated." } : { state: "passed", why: "Checkmate!" };
   }

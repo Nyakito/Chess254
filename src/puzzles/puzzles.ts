@@ -75,6 +75,7 @@ export function bandsNear(meta: PuzzleMeta, rating: number): number[] {
 
 export interface PickOptions {
   rating: number;
+  /** A theme, or several joined by "+" that must all match, such as "middlegame+sacrifice". */
   theme?: string;
   /** Puzzles already done, to skip. */
   seen: Set<string>;
@@ -90,7 +91,8 @@ export interface PickOptions {
 export async function pickPuzzle(meta: PuzzleMeta, o: PickOptions): Promise<Puzzle | null> {
   const random = o.random ?? Math.random;
   const spread = o.spread ?? 150;
-  const fits = (p: Puzzle) => !o.theme || p.themes.includes(o.theme);
+  const want = o.theme ? o.theme.split("+") : [];
+  const fits = (p: Puzzle) => want.every((t) => p.themes.includes(t));
   let fallback: Puzzle[] = [];
   for (const from of bandsNear(meta, o.rating)) {
     const band = (await loadBand(meta, from)).filter(fits);
@@ -150,4 +152,5 @@ export const THEME_GROUPS: { title: string; themes: string[] }[] = [
   { title: "Phases", themes: ["opening", "middlegame", "endgame", "pawnEndgame", "rookEndgame", "bishopEndgame", "knightEndgame", "queenEndgame", "promotion", "advancedPawn"] },
 ];
 
-export const themeName = (t: string) => THEME_NAMES[t] ?? t;
+/** "middlegame+sacrifice" reads "Middlegame: Sacrifice". */
+export const themeName = (t: string) => t.split("+").map((x) => THEME_NAMES[x] ?? x).join(": ");

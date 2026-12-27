@@ -139,4 +139,4 @@ export function lessonFen(l: MiddlegameLesson): string {
 }
 
 /** Middlegame themed practice: the `middlegame` theme together with one more, from the puzzle data. */
-export const MIDDLEGAME_THEMES = ["kingsideAttack", "sacrifice", "defensiveMove", "quietMove"];
+export const MIDDLEGAME_THEMES = ["kingsideAttack", "queensideAttack", "sacrifice", "defensiveMove", "quietMove"];
