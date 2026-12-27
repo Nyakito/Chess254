@@ -100,3 +100,20 @@ test("the browser can call api.chess.com directly (no proxy needed)", async ({ p
   const status = await page.evaluate(async () => (await fetch("https://api.chess.com/pub/player/hikaru/games/archives", { cache: "no-cache" })).status);
   expect(status).toBe(200);
 });
+
+test("works offline after the first load: engine and opening book included", async ({ page, context }) => {
+  await page.goto("./");
+  // Wait until the service worker controls the page and has cached everything.
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener("controllerchange", r, { once: true }));
+  });
+  await context.setOffline(true);
+  await page.reload();
+  await page.goto("./#/paste");
+  await page.getByRole("button", { name: "Try a sample game" }).click();
+  await page.getByRole("button", { name: "Paul Morphy" }).click();
+  await page.getByRole("button", { name: "Start review" }).click({ timeout: 90_000 });
+  await expect(page.locator('.move[data-label="book"]').first()).toBeVisible();
+  await context.setOffline(false);
+});
