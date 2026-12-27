@@ -261,6 +261,8 @@ textarea { width: 100%; background: #1a1917; border: 1px solid var(--line); bord
 .eval-chip { margin-left: auto; background: var(--panel-3); border-radius: 7px; padding: 2px 9px; font-weight: 800; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 .explain-head .eval-chip + .speak { margin-left: 0; }
 .line-card { border-left-color: var(--accent); }
+.review-actions.single { grid-template-columns: 1fr; }
+.live .progress { margin-top: 10px; }
 .line-card .link { padding-top: 4px; }
 
 /* Phones: the board runs edge to edge. */

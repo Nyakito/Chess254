@@ -75,28 +75,35 @@ function LiveAnalysis({ r }: { r: Extract<ReturnType<typeof useReview>, { kind: 
   const moveNo = Math.max(1, Math.ceil(at / 2));
 
   return (
-    <div className="viewer" data-testid="live-analysis">
-      <div className="board-col">
-        <div className="player"><span className={`swatch ${orientation === "white" ? "black" : "white"}`} /><span className="name">{orientation === "white" ? game.black.username : game.white.username}</span></div>
+    <div className="review live" data-testid="live-analysis">
+      <div className="review-top">
+        <div className="explain">
+          <div className="explain-head">
+            <span className="spinner" />
+            <strong>Analysing move {moveNo} of {Math.ceil(parsed.plies.length / 2)}</strong>
+            <span className="eval-chip">{bar ? formatScore(bar.score) : "…"}</span>
+          </div>
+          <div className="progress" role="progressbar" aria-label="Analysis progress" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
+          <p className="muted small">{game.white.username} vs {game.black.username}{lines?.[0] ? ` · depth ${lines[0].depth}` : ""}. Stockfish runs on your phone; nothing is uploaded.</p>
+        </div>
+      </div>
+      <div className="review-board">
         <div className="board-wrap">
           <EvalBar ev={bar} orientation={orientation} />
           <GameBoard id="live" fen={fen} orientation={orientation}
             lastMove={ply ? { from: ply.from, to: ply.to, label } : null}
             arrows={thinking ? [{ from: thinking.from, to: thinking.to, color: "rgba(129, 182, 76, 0.55)" }] : []} />
         </div>
-        <div className="player"><span className={`swatch ${orientation}`} /><span className="name">{orientation === "white" ? game.white.username : game.black.username}</span></div>
       </div>
-      <aside className="side panel">
-        <GameHeader game={game} parsed={parsed} />
-        <div className="live-status">
-          <span className="spinner" />
-          <span>Analysing move {moveNo} of {Math.ceil(parsed.plies.length / 2)}{lines?.[0] ? ` · depth ${lines[0].depth}` : ""}</span>
-        </div>
-        <div className="progress" role="progressbar" aria-label="Analysis progress" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
+      <MoveStrip
+        items={parsed.plies.map((p, i) => ({ key: p.ply, san: p.san, color: p.color, label: moves[i]?.label, no: Number(p.fenBefore.split(" ")[5]) }))}
+        current={at} onSelect={() => {}} onPrev={() => {}} onNext={() => {}} atStart atEnd variant="game" />
+      <div className="review-list">
         <ReviewMoveList plies={parsed.plies} moves={moves} current={at} onSelect={() => {}} />
-        <p className="muted small">Stockfish runs on your phone, so nothing is uploaded. The screen stays on until it's done.</p>
+      </div>
+      <div className="review-actions single">
         <button onClick={r.cancel}>Cancel</button>
-      </aside>
+      </div>
     </div>
   );
 }
