@@ -6,13 +6,20 @@ import { keepAwake } from "../lib/wakeLock";
 import { analysePositions, buildReview, needsNewAnalysis, refreshReview } from "./analyse";
 import { loadOpenings, type OpeningIndex } from "./openings";
 import { REVIEW_SETTINGS } from "./settings";
-import type { StoredReview } from "./types";
+import type { PositionAnalysis, StoredReview } from "./types";
 
 export type ReviewState =
   | { kind: "loading" }
   | { kind: "error"; message: string }
   | { kind: "idle"; game: GameRecord; parsed: ParsedGame }
-  | { kind: "analysing"; game: GameRecord; parsed: ParsedGame; done: number; total: number }
+  | {
+      kind: "analysing"; game: GameRecord; parsed: ParsedGame; done: number; total: number;
+      /** Positions finished so far, so the screen can play the game out as it's analysed. */
+      positions: PositionAnalysis[];
+      /** The engine's current view of the position being searched. */
+      searching: { index: number; lines: PositionAnalysis["lines"] } | null;
+      openings: OpeningIndex | null;
+    }
   | { kind: "ready"; game: GameRecord; parsed: ParsedGame; review: StoredReview };
 
 const openingsOrNull = (): Promise<OpeningIndex | null> => loadOpenings().catch(() => null);
@@ -34,17 +41,29 @@ export function useReview(gameId: string, autoStart = true): ReviewState & { sta
       const engine = getEngine();
       await engine.ready;
       const total = b.parsed.plies.length + 1;
+      const openings = await openingsOrNull();
       const t0 = performance.now();
-      set({ kind: "analysing", ...b, done: 0, total });
+      let live = { done: 0, positions: [] as PositionAnalysis[], searching: null as { index: number; lines: PositionAnalysis["lines"] } | null };
+      const show = () => set({ kind: "analysing", ...b, total, openings, ...live });
+      show();
+      let lastPaint = 0;
       const positions = await analysePositions(engine, b.parsed, {
         signal: c.signal,
-        onProgress: (done) => set({ kind: "analysing", ...b, done, total }),
+        onProgress: (done, _t, ps) => { live = { done, positions: ps, searching: null }; show(); },
+        // Engine updates come many times a second; repaint at most every 120 ms.
+        onSearch: (index, lines) => {
+          const now = performance.now();
+          if (now - lastPaint < 120) return;
+          lastPaint = now;
+          live = { ...live, searching: { index, lines } };
+          show();
+        },
       });
       if (!positions) {
         if (ctrl.current === c) setState({ kind: "idle", ...b });
         return;
       }
-      const review = buildReview(b.game.id, b.parsed, positions, { engine: engine.name, nodes: REVIEW_SETTINGS.engine.nodes, createdAt: Date.now(), durationMs: Math.round(performance.now() - t0) }, await openingsOrNull());
+      const review = buildReview(b.game.id, b.parsed, positions, { engine: engine.name, nodes: REVIEW_SETTINGS.engine.nodes, createdAt: Date.now(), durationMs: Math.round(performance.now() - t0) }, openings);
       await db.reviews.put(review);
       set({ kind: "ready", ...b, review });
     } catch (e) {

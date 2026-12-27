@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { GameRecord } from "../db";
-import { winChance } from "../engine/score";
+import { negate, winChance } from "../engine/score";
 import { Badge, LABEL_META, LABEL_ORDER } from "../components/Badge";
 import { EvalBar } from "../components/EvalBar";
 import { EvalGraph } from "../components/EvalGraph";
@@ -10,7 +10,8 @@ import { SpeakButton } from "../components/SpeakButton";
 import { goBack } from "../lib/router";
 import type { ParsedGame } from "../lib/pgn";
 import { playMove } from "../lib/sound";
-import { labelCounts, positionValue } from "../review/classify";
+import { classifyMoves, labelCounts, positionValue } from "../review/classify";
+import { bookInfo } from "../review/openings";
 import { alternatives, explainMove, playLine, type LineStep } from "../review/explain";
 import { REVIEW_SETTINGS } from "../review/settings";
 import type { StoredReview } from "../review/types";
@@ -31,28 +32,72 @@ export function ReviewScreen({ gameId }: { gameId: string }) {
         <button onClick={() => goBack("games")}>← Back</button>
       </section>
     );
-  if (r.kind === "idle" || r.kind === "analysing") {
-    const pct = r.kind === "analysing" ? Math.round((r.done / r.total) * 100) : 0;
+  if (r.kind === "analysing") return <LiveAnalysis r={r} />;
+  if (r.kind === "idle") {
     return (
       <section className="panel narrow analysing">
         <GameHeader game={r.game} parsed={r.parsed} />
-        {r.kind === "analysing" ? (
-          <>
-            <p>Analysing move {Math.min(Math.ceil(r.done / 2) + 1, Math.ceil(r.parsed.plies.length / 2))} of {Math.ceil(r.parsed.plies.length / 2)}…</p>
-            <div className="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
-            <p className="muted small">Stockfish runs on your phone, so nothing is uploaded. The screen stays on until it's done.</p>
-            <button onClick={r.cancel}>Cancel</button>
-          </>
-        ) : (
-          <>
-            <p className="muted">This game hasn't been reviewed yet.</p>
-            <button className="primary" onClick={r.start}>Review this game</button>
-          </>
-        )}
+        <p className="muted">This game hasn't been reviewed yet.</p>
+        <button className="primary" onClick={r.start}>Review this game</button>
       </section>
     );
   }
   return <ReviewView game={r.game} parsed={r.parsed} review={r.review} />;
+}
+
+/**
+ * The game plays out on the board as the engine works through it: each position appears when
+ * it's analysed, the bar shows the engine's current view, and badges fill in as moves are labelled.
+ */
+function LiveAnalysis({ r }: { r: Extract<ReturnType<typeof useReview>, { kind: "analysing" }> }) {
+  const { game, parsed, positions, searching, openings } = r;
+  const orientation = game.userColor === "b" ? "black" : "white";
+  // Show the position being searched now; before the first result, the start position.
+  const at = Math.min(searching?.index ?? positions.length, parsed.plies.length);
+  const fen = at === 0 ? parsed.startFen : parsed.plies[at - 1].fenAfter;
+  const ply = at > 0 ? parsed.plies[at - 1] : null;
+
+  // Moves are labelled once the positions before and after them are done.
+  const moves = useMemo(() => {
+    if (positions.length < 2) return [];
+    const bookPlies = openings ? bookInfo(openings, parsed.plies.map((p) => p.fenAfter)).bookPlies : 0;
+    return classifyMoves({ plies: parsed.plies.slice(0, positions.length - 1), positions, bookPlies });
+  }, [positions, parsed, openings]);
+  const label = ply ? moves[ply.ply - 1]?.label : undefined;
+
+  // The bar follows the engine live while it searches, then settles on the finished result.
+  const turn = fen.split(" ")[1] as "w" | "b";
+  const lines = searching?.lines ?? positions[at]?.lines;
+  const bar = lines?.[0] ? { score: turn === "w" ? lines[0].score : negate(lines[0].score), depth: lines[0].depth, best: null, final: false } : null;
+  const thinking = lines?.[0] ? playLine(fen, lines[0].pv.slice(0, 1))[0] : undefined;
+  const pct = Math.round((r.done / r.total) * 100);
+  const moveNo = Math.max(1, Math.ceil(at / 2));
+
+  return (
+    <div className="viewer" data-testid="live-analysis">
+      <div className="board-col">
+        <div className="player"><span className={`swatch ${orientation === "white" ? "black" : "white"}`} /><span className="name">{orientation === "white" ? game.black.username : game.white.username}</span></div>
+        <div className="board-wrap">
+          <EvalBar ev={bar} orientation={orientation} />
+          <GameBoard id="live" fen={fen} orientation={orientation}
+            lastMove={ply ? { from: ply.from, to: ply.to, label } : null}
+            arrows={thinking ? [{ from: thinking.from, to: thinking.to, color: "rgba(129, 182, 76, 0.55)" }] : []} />
+        </div>
+        <div className="player"><span className={`swatch ${orientation}`} /><span className="name">{orientation === "white" ? game.white.username : game.black.username}</span></div>
+      </div>
+      <aside className="side panel">
+        <GameHeader game={game} parsed={parsed} />
+        <div className="live-status">
+          <span className="spinner" />
+          <span>Analysing move {moveNo} of {Math.ceil(parsed.plies.length / 2)}{lines?.[0] ? ` · depth ${lines[0].depth}` : ""}</span>
+        </div>
+        <div className="progress" role="progressbar" aria-label="Analysis progress" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
+        <ReviewMoveList plies={parsed.plies} moves={moves} current={at} onSelect={() => {}} />
+        <p className="muted small">Stockfish runs on your phone, so nothing is uploaded. The screen stays on until it's done.</p>
+        <button onClick={r.cancel}>Cancel</button>
+      </aside>
+    </div>
+  );
 }
 
 function GameHeader({ game, parsed }: { game: GameRecord; parsed: ParsedGame }) {

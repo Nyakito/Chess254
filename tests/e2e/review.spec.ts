@@ -46,6 +46,9 @@ test("connect a username, see games, review one move by move", async ({ page }) 
   await expect(page.getByTestId("sync-status")).toHaveText(/Updated just now/);
 
   await rows.first().click();
+  // The game plays out on the board while it's analysed, not behind a loading screen.
+  await expect(page.getByTestId("live-analysis")).toBeVisible();
+  await expect(page.getByTestId("board")).toBeVisible();
   await expect(page.getByRole("button", { name: "Start review" })).toBeVisible({ timeout: 60_000 });
   await expect(page.locator(".acc-card .acc").first()).toHaveText(/\d+\.\d/);
 

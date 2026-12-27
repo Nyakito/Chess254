@@ -143,6 +143,9 @@ textarea { width: 100%; background: #1a1917; border: 1px solid var(--line); bord
 .limits summary { cursor: pointer; padding: 8px 0; }
 
 /* Review: analysing */
+.live-status { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.progress { height: 8px; background: var(--panel-2); border-radius: 99px; overflow: hidden; }
+.progress div { height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.3s ease; }
 .analysing .progress { height: 10px; background: var(--panel-2); border-radius: 99px; overflow: hidden; margin: 12px 0; }
 .analysing .progress div { height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.3s ease; }
 

@@ -9,8 +9,10 @@ import type { PositionAnalysis, StoredReview } from "./types";
 export interface AnalyseOptions {
   nodes?: number;
   signal?: AbortSignal;
-  /** Called after each position with (done, total). */
-  onProgress?: (done: number, total: number) => void;
+  /** Called after each position with (done, total) and the positions finished so far. */
+  onProgress?: (done: number, total: number, positions: PositionAnalysis[]) => void;
+  /** Called while a position is being searched, with the engine's current lines. */
+  onSearch?: (index: number, lines: PositionAnalysis["lines"]) => void;
 }
 
 /** Every position in the game, from the start to the final one. */
@@ -32,11 +34,14 @@ export async function analysePositions(engine: Engine, game: ParsedGame, opts: A
     if (new Chess(fen).isGameOver()) {
       out.push({ fen, lines: [] });
     } else {
-      const r = await engine.analyse(fen, { nodes, multipv: REVIEW_SETTINGS.engine.multipv, fresh: true, signal: opts.signal });
+      const r = await engine.analyse(fen, {
+        nodes, multipv: REVIEW_SETTINGS.engine.multipv, fresh: true, signal: opts.signal,
+        onUpdate: opts.onSearch && ((lines) => opts.onSearch!(i, lines.map((l) => ({ score: l.score, pv: l.pv.slice(0, 1), depth: l.depth })))),
+      });
       if (r.cancelled) return null;
       out.push({ fen, lines: r.lines.map((l) => ({ score: l.score, pv: l.pv.slice(0, 16), depth: l.depth })) });
     }
-    opts.onProgress?.(i + 1, fens.length);
+    opts.onProgress?.(i + 1, fens.length, out.slice());
   }
   return out;
 }
