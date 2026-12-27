@@ -7,6 +7,7 @@ import { judge, type Verdict } from "../lessons/judge";
 import { playMove } from "../lib/sound";
 import { reviewQueue } from "../review/queue";
 import { GameBoard, type BoardArrow } from "./GameBoard";
+import { noteActivity } from "../progress/activity";
 
 const HINT_ARROW = "rgba(129, 182, 76, 0.9)";
 /** A short pause before the engine's move, so it doesn't land the instant I let go. */
@@ -136,6 +137,7 @@ export function EnginePlay({ fen, me, search, goal, task, onPassed, marks, arrow
     }
     setHint(null);
     setMoves([...moves, uci]);
+    void noteActivity();
     return true;
   }
 

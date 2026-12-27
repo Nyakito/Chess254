@@ -18,6 +18,7 @@ import { REVIEW_SETTINGS } from "../review/settings";
 import type { StoredReview } from "../review/types";
 import { reviewQueue } from "../review/queue";
 import { useReview } from "../review/useReview";
+import { noteActivity } from "../progress/activity";
 
 const ARROW_BEST = "rgba(129, 182, 76, 0.9)";
 const ARROW_ALT = "rgba(91, 139, 176, 0.85)";
@@ -25,6 +26,8 @@ const SHOW_LINE_FOR = new Set(["inaccuracy", "mistake", "miss", "blunder"]);
 
 export function ReviewScreen({ gameId, startPly }: { gameId: string; startPly?: number }) {
   const r = useReview(gameId);
+  // Opening a review counts as practice for the streak.
+  useEffect(() => { void noteActivity(); }, []);
   // The background review queue waits while this screen uses the engine.
   const analysing = r.kind === "analysing";
   useEffect(() => {

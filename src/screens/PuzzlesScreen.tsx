@@ -165,7 +165,7 @@ export function PuzzleRunScreen({ theme }: { theme?: string }) {
   async function onResult(o: PuzzleOutcome) {
     if (!puzzle) return;
     const from = rating?.rating ?? 1500;
-    const by = await recordAttempt({ id: puzzle.id, t: Date.now(), solved: o.solved, rating: puzzle.rating, mode: theme ? "theme" : "rated", theme });
+    const by = await recordAttempt({ id: puzzle.id, t: Date.now(), solved: o.solved, rating: puzzle.rating, mode: theme ? "theme" : "rated", theme, themes: puzzle.themes });
     if (by !== undefined) setChange({ from, by });
   }
 
@@ -256,7 +256,7 @@ export function RushScreen({ minutes }: { minutes: number }) {
     if (!puzzle || over) return;
     const all = [...results, { id: puzzle.id, solved: o.solved, rating: puzzle.rating }];
     setResults(all);
-    void recordAttempt({ id: puzzle.id, t: Date.now(), solved: o.solved, rating: puzzle.rating, mode: "rush" });
+    void recordAttempt({ id: puzzle.id, t: Date.now(), solved: o.solved, rating: puzzle.rating, mode: "rush", themes: puzzle.themes });
     const id = run.current;
     if (all.filter((r) => !r.solved).length >= 3) return void setTimeout(() => void finish(all.filter((r) => r.solved).length), 900);
     setTimeout(() => { if (id === run.current) void load(all.length, id); }, o.solved ? 500 : 1300);

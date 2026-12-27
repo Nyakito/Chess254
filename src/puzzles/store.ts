@@ -1,5 +1,6 @@
 import { db, type PuzzleAttempt } from "../db";
 import { newRating, PUZZLE_RATING_KEY, ratePuzzle, type PuzzleRating } from "./rating";
+import { noteActivity } from "../progress/activity";
 
 export const RUSH_KEY = "puzzleRush";
 export type RushBests = Record<string, number>;
@@ -28,6 +29,7 @@ export async function recordAttempt(a: Omit<PuzzleAttempt, "change">): Promise<n
       change = out.change;
     }
     await db.puzzleLog.put({ ...a, change });
+    void noteActivity(a.t);
     return change;
   });
 }

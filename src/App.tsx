@@ -18,6 +18,7 @@ import { PracticeScreen } from "./screens/PracticeScreen";
 import { TimeScreen } from "./screens/TimeScreen";
 import { WeeklyScreen } from "./screens/WeeklyScreen";
 import { PuzzleRunScreen, PuzzlesScreen, RushScreen } from "./screens/PuzzlesScreen";
+import { ProgressScreen } from "./screens/ProgressScreen";
 import { EndgameLessonScreen, EndgameScreen, MiddlegameLessonScreen, MiddlegameScreen, PlayOutScreen } from "./screens/LessonsScreen";
 import { BrowseScreen, CourseScreen, LearnScreen, LineScreen, MyOpeningsScreen, OpeningsScreen, TrainScreen } from "./screens/OpeningsScreen";
 
@@ -58,6 +59,7 @@ export function App() {
         : route[1] === "play" ? <PlayOutScreen key={route.slice(2).join("/")} id={route[2] ?? ""} side={route[3] === "b" ? "b" : "w"} />
         : <MiddlegameScreen />;
       break;
+    case "progress": screen = <ProgressScreen />; break;
     case "time": screen = <TimeScreen />; break;
     case "weekly": screen = <WeeklyScreen />; break;
     case "community": screen = <CommunityScreen />; break;

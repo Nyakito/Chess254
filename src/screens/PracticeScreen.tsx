@@ -11,6 +11,7 @@ import { formatDate } from "../lib/format";
 import { navigate } from "../lib/router";
 import { playMove } from "../lib/sound";
 import { playLine, type LineStep } from "../review/explain";
+import { noteActivity } from "../progress/activity";
 
 const scheduler = fsrs();
 
@@ -28,6 +29,7 @@ async function grade(slip: Slip, rating: Grade) {
     failed: (old?.failed ?? 0) + (rating === Rating.Again ? 1 : 0),
   };
   await db.drills.put(drill);
+  void noteActivity();
 }
 
 type Status = "solving" | "wrong" | "solved" | "shown";

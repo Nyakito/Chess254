@@ -2,6 +2,7 @@ import { createEmptyCard, fsrs, Rating, type Grade } from "ts-fsrs";
 import { db, type Color, type GameRecord, type OpeningCard } from "../db";
 import { parseGame } from "../lib/pgn";
 import { bookExit, bookInfo, type OpeningIndex } from "../review/openings";
+import { noteActivity } from "../progress/activity";
 
 const scheduler = fsrs();
 
@@ -20,6 +21,7 @@ export async function recordLine(id: string, line: { moves: string; side: Color;
     lapses: (old?.lapses ?? 0) + (rating === Rating.Again ? 1 : 0),
   };
   await db.openingCards.put(rec);
+  void noteActivity(now.getTime());
   return rec;
 }
 

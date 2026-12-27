@@ -604,3 +604,25 @@ button.big { position: relative; font-size: 1.1rem; padding: 14px 28px; border-r
 @media (min-width: 900px) {
   .lesson-board { max-width: 520px; width: 100%; justify-self: center; }
 }
+
+/* Progress */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.streak-card { display: grid; gap: 14px; padding: 18px; border-radius: 18px; background: linear-gradient(135deg, #4a3520, #24211d 70%); border: 1px solid rgba(230, 145, 44, 0.35); box-shadow: var(--shadow); }
+.streak-main { display: flex; align-items: center; gap: 14px; }
+.streak-icon { width: 56px; height: 56px; flex: none; border-radius: 16px; display: grid; place-items: center; background: #e6912c; color: #fff; box-shadow: 0 -3px 0 #b86d17 inset; }
+.streak-unit { font-size: 1rem; font-weight: 700; color: var(--muted); }
+.streak-week { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.streak-week li { display: grid; place-items: center; height: 34px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); color: var(--muted); font-size: 0.8rem; font-weight: 700; }
+.streak-week li.on { background: #e6912c; color: #fff; }
+.streak-week li:last-child { outline: 2px solid rgba(255, 255, 255, 0.25); outline-offset: -2px; }
+.chart-now { font-size: 1.4rem; }
+.trend { position: relative; margin: 6px 0 4px; touch-action: pan-y; }
+.trend svg { display: block; cursor: pointer; }
+.trend-tick { fill: var(--muted); font-size: 11px; }
+.trend-tip { position: absolute; top: 0; transform: translateX(-50%); display: grid; gap: 2px; justify-items: center; padding: 6px 10px; border-radius: 10px; background: var(--panel-3); box-shadow: var(--shadow); pointer-events: auto; text-align: center; white-space: nowrap; }
+.trend-tip .link { padding: 0; min-height: 0; }
+.weak-list { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
+.weak { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--panel-2); }
+.weak .primary { flex: none; }
+.stat-row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stat-row.three .stat { padding: 12px; }

@@ -71,6 +71,8 @@ export interface PuzzleAttempt {
   rating: number;
   mode: "rated" | "theme" | "rush";
   theme?: string;
+  /** The puzzle's themes, saved from v0.7.0 on, for the weakest themes. */
+  themes?: string[];
   /** How much my puzzle rating moved, for rated tries. */
   change?: number;
 }

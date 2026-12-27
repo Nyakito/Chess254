@@ -10,6 +10,7 @@ import { weekReport, weekStart } from "../insights/weekly";
 import { outcome, timeAgo } from "../lib/format";
 import { navigate } from "../lib/router";
 import { ENDGAME_LESSONS, LESSONS_PASSED_KEY } from "../lessons/endgame";
+import { useStreak } from "./ProgressScreen";
 import { PUZZLE_RATING_KEY, type PuzzleRating } from "../puzzles/rating";
 
 const BASE = import.meta.env.BASE_URL;
@@ -94,6 +95,7 @@ export function HomeScreen() {
       <PuzzleCard />
 
       <div className="tile-grid">
+        <ProgressTile />
         <OpeningsTile />
         <EndgameTile />
         <Tile icon="target" color="#ca3431" title="Middlegame" sub="Plans, then play it out" to="middlegame" />
@@ -129,6 +131,12 @@ function PuzzleCard() {
 function OpeningsTile() {
   const due = useLiveQuery(() => db.openingCards.where("due").belowOrEqual(Date.now()).count(), []);
   return <Tile icon="book" color="#5b8bb0" title="Openings" sub={due ? `${due} line${due === 1 ? "" : "s"} to repeat` : "Learn lines, see your own"} to="openings" />;
+}
+
+/** Progress, with the daily streak. */
+function ProgressTile() {
+  const streak = useStreak();
+  return <Tile icon="flame" color="#e6912c" title="Progress" sub={streak?.current ? `${streak.current}-day streak${streak.today ? "" : ", keep it going"}` : "Streak, rating, accuracy"} to="progress" />;
 }
 
 /** Endgame lessons, with how many are passed. */
