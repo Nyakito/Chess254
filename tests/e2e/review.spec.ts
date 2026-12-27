@@ -1,0 +1,102 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const ME = "Test_Player"; // made-up account; chess.com is mocked below
+
+/** Fake chess.com API with one month holding made-up games. */
+async function mockChessCom(page: Page) {
+  const d = new Date();
+  const month = `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  const game = (id: number, moves: string, result: string, mine: "white" | "black") => ({
+    url: `https://www.chess.com/game/live/${id}`,
+    uuid: `uuid-${id}`,
+    pgn: `[White "${mine === "white" ? ME : "Opponent" + id}"]\n[Black "${mine === "black" ? ME : "Opponent" + id}"]\n[Result "${result}"]\n[WhiteElo "1200"]\n[BlackElo "1250"]\n\n${moves} ${result}`,
+    end_time: Math.floor(Date.now() / 1000) - id * 3600,
+    time_control: "180+2", time_class: "blitz", rules: "chess", rated: true,
+    white: { username: mine === "white" ? ME : `Opponent${id}`, rating: 1200, result: result === "1-0" ? "win" : "resigned" },
+    black: { username: mine === "black" ? ME : `Opponent${id}`, rating: 1250, result: result === "0-1" ? "win" : "resigned" },
+  });
+  await page.route("https://api.chess.com/**", async (route) => {
+    const url = route.request().url();
+    if (url.endsWith("/nobody_here")) return route.fulfill({ status: 404, body: "{}" });
+    if (url.endsWith("/test_player")) return route.fulfill({ json: { username: "test_player", name: "Test Player", joined: 1600000000 } });
+    if (url.endsWith("/games/archives")) return route.fulfill({ json: { archives: [`https://api.chess.com/pub/player/test_player/games/${month}`] } });
+    if (url.endsWith(`/games/${month}`))
+      return route.fulfill({ json: { games: [
+        game(1, "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5 Qg5 5. Nxf7 Qxg2 6. Rf1 Qxe4+ 7. Be2 Nf3#", "0-1", "black"),
+        game(2, "1. d4 d5 2. c4 e6 3. Nc3 Nf6", "1-0", "white"),
+        { ...game(3, "1. e4 e5", "1-0", "white"), rules: "chess960" },
+      ] } });
+    return route.fulfill({ status: 404, body: "{}" });
+  });
+}
+
+test("connect a username, see games, review one move by move", async ({ page }) => {
+  await mockChessCom(page);
+  await page.goto("./");
+  await page.getByRole("button", { name: /Review my games/ }).click();
+  await page.getByLabel("chess.com username").fill(ME);
+  await page.getByRole("button", { name: "Find my profile" }).click();
+  await expect(page.getByText("Is this you?")).toBeVisible();
+  await page.getByRole("button", { name: "Yes, that's me" }).click();
+
+  // Two games (the variant is skipped), newest first.
+  const rows = page.locator(".game-row");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("Opponent1");
+  await expect(page.getByTestId("sync-status")).toHaveText(/Updated just now/);
+
+  await rows.first().click();
+  await expect(page.getByRole("button", { name: "Start review" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(".acc-card .acc").first()).toHaveText(/\d+\.\d/);
+
+  await page.getByRole("button", { name: "Start review" }).click();
+  await expect(page.getByTestId("square-badge")).toBeVisible();
+  await expect(page.getByTestId("explanation")).toContainText("e4");
+
+  for (let i = 1; i < 13; i++) await page.getByRole("button", { name: "Next move" }).click();
+  await expect(page.getByTestId("explanation")).toContainText("Be2");
+
+  // Reviews are saved: reopening skips the analysis.
+  await page.goto("./#/games");
+  await rows.first().click();
+  await expect(page.getByRole("button", { name: "Start review" })).toBeVisible({ timeout: 5_000 });
+});
+
+test("show the best line, then Resume returns to the same move", async ({ page }) => {
+  await page.goto("./#/paste");
+  await page.getByLabel("PGN").fill('[White "A"]\n[Black "B"]\n\n1. e4 e5 2. Nf3 Qh4 3. d3 Nc6 *');
+  await page.getByRole("button", { name: "Review game" }).click();
+  await page.getByRole("button", { name: "A", exact: true }).click(); // which side did you play?
+  await page.getByRole("button", { name: "Start review" }).click({ timeout: 60_000 });
+  // Start review opens at move 1; three steps reach 2...Qh4.
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Next move" }).click();
+  await expect(page.getByTestId("explanation")).toContainText("Qh4 is a blunder");
+  await page.getByRole("button", { name: "Show best line" }).click();
+  await expect(page.getByTestId("line-panel")).toBeVisible();
+  await page.getByRole("button", { name: "Next move" }).click();
+  await page.getByRole("button", { name: "Resume", exact: true }).click();
+  await expect(page.getByTestId("line-panel")).toHaveCount(0);
+  await expect(page.locator(".move.current")).toContainText("Qh4");
+});
+
+test("an unknown username shows a clear message", async ({ page }) => {
+  await mockChessCom(page);
+  await page.goto("./#/connect");
+  await page.getByLabel("chess.com username").fill("nobody_here");
+  await page.getByRole("button", { name: "Find my profile" }).click();
+  await expect(page.getByRole("alert")).toHaveText("No chess.com player with that username.");
+});
+
+test("an illegal PGN shows a clear message", async ({ page }) => {
+  await page.goto("./#/paste");
+  await page.getByLabel("PGN").fill("1. e4 e5 2. Ke3");
+  await page.getByRole("button", { name: "Review game" }).click();
+  await expect(page.getByRole("alert")).toContainText('"Ke3" isn\'t legal');
+});
+
+test("the browser can call api.chess.com directly (no proxy needed)", async ({ page }) => {
+  test.skip(!!process.env.CI, "needs the real chess.com API; checked locally");
+  await page.goto("./");
+  const status = await page.evaluate(async () => (await fetch("https://api.chess.com/pub/player/hikaru/games/archives", { cache: "no-cache" })).status);
+  expect(status).toBe(200);
+});

@@ -1,57 +1,60 @@
-import { useEffect, useState } from "react";
-import { ImportScreen } from "./screens/ImportScreen";
-import { ViewerScreen } from "./screens/ViewerScreen";
+import { useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { db } from "./db";
 import { isMuted, setMuted } from "./lib/sound";
-import type { ParsedGame } from "./lib/pgn";
-
-const LAST_GAME = "chess254.lastPgn";
+import { stopSpeaking } from "./lib/speech";
+import { navigate, useRoute } from "./lib/router";
+import { useAutoSync } from "./sync/useSync";
+import { AboutScreen } from "./screens/AboutScreen";
+import { ConnectScreen } from "./screens/ConnectScreen";
+import { GamesScreen } from "./screens/GamesScreen";
+import { HomeScreen } from "./screens/HomeScreen";
+import { PasteScreen } from "./screens/PasteScreen";
+import { ReviewScreen } from "./screens/ReviewScreen";
+import { SettingsScreen } from "./screens/SettingsScreen";
 
 export function App() {
-  const [game, setGame] = useState<ParsedGame | null>(() => restore());
+  const route = useRoute();
+  const sync = useLiveQuery(() => db.sync.get("sync"), []);
   const [muted, setMutedState] = useState(isMuted());
+  useAutoSync(!!sync);
 
-  // Android's back button and the browser's back arrow leave the viewer instead of the app.
-  useEffect(() => {
-    const onPop = () => setGame(null);
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
-
-  function open(g: ParsedGame) {
-    sessionStorage.setItem(LAST_GAME, JSON.stringify(g));
-    history.pushState({ view: "game" }, "");
-    setGame(g);
-    window.scrollTo(0, 0);
-  }
-  function close() {
-    sessionStorage.removeItem(LAST_GAME);
-    if (history.state?.view === "game") history.back();
-    else setGame(null);
+  let screen;
+  switch (route[0]) {
+    case "connect": screen = <ConnectScreen />; break;
+    case "games": screen = <GamesScreen />; break;
+    case "review": screen = <ReviewScreen key={route[1]} gameId={route[1] ?? ""} />; break;
+    case "paste": screen = <PasteScreen />; break;
+    case "settings": screen = <SettingsScreen />; break;
+    case "about": screen = <AboutScreen />; break;
+    default: screen = <HomeScreen />;
   }
 
   return (
     <div className="app">
       <header className="topbar">
-        <a className="brand" href={import.meta.env.BASE_URL} onClick={(e) => { e.preventDefault(); close(); }}>
-          <img src={`${import.meta.env.BASE_URL}icons/favicon-64.png`} alt="" width={28} height={28} />
+        <a className="brand" href="#/" onClick={(e) => { e.preventDefault(); navigate(""); }}>
+          <img src={`${import.meta.env.BASE_URL}icons/favicon-64.png`} alt="" width={30} height={30} />
           <span>Chess +254</span>
         </a>
-        <button className="icon" aria-pressed={muted} aria-label={muted ? "Unmute sounds" : "Mute sounds"}
-          onClick={() => { setMuted(!muted); setMutedState(!muted); }}>
-          {muted ? "🔇" : "🔊"}
-        </button>
+        <div className="topbar-actions">
+          <button className="icon" aria-pressed={muted} aria-label={muted ? "Unmute sounds" : "Mute sounds"}
+            onClick={() => { setMuted(!muted); setMutedState(!muted); if (!muted) stopSpeaking(); }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4z" />
+              {muted
+                ? <path stroke="currentColor" strokeWidth="2" strokeLinecap="round" d="M16 9l5 6M21 9l-5 6" />
+                : <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />}
+            </svg>
+          </button>
+          <button className="icon" aria-label="Settings" onClick={() => navigate("settings")}>
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M19.4 13a7.7 7.7 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.7 7.7 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)" />
+            </svg>
+          </button>
+        </div>
       </header>
-      <main>{game ? <ViewerScreen key={JSON.stringify(game.headers) + game.plies.length} game={game} onBack={close} /> : <ImportScreen onOpen={open} />}</main>
+      <main key={route[0] ?? "home"} className="screen">{screen}</main>
     </div>
   );
 }
-
-function restore(): ParsedGame | null {
-  try {
-    const raw = sessionStorage.getItem(LAST_GAME);
-    return raw ? (JSON.parse(raw) as ParsedGame) : null;
-  } catch {
-    return null;
-  }
-}
-

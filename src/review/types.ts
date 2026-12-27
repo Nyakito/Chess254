@@ -39,6 +39,8 @@ export interface StoredReview {
   /** positions[i] is the position before ply i+1; the last entry is the final position. */
   positions: PositionAnalysis[];
   createdAt: number;
+  /** How long the engine took on this device, to tune the node count for phones. */
+  durationMs?: number;
   /** Everything below is derived from `positions` using the settings at `settingsVersion`. */
   settingsVersion: number;
   moves: MoveResult[];

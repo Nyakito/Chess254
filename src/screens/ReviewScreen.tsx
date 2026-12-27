@@ -1,0 +1,345 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { GameRecord } from "../db";
+import { winChance } from "../engine/score";
+import { Badge, LABEL_META, LABEL_ORDER } from "../components/Badge";
+import { EvalBar } from "../components/EvalBar";
+import { EvalGraph } from "../components/EvalGraph";
+import { GameBoard, type BoardArrow } from "../components/GameBoard";
+import { ReviewMoveList } from "../components/ReviewMoveList";
+import { SpeakButton } from "../components/SpeakButton";
+import { goBack } from "../lib/router";
+import type { ParsedGame } from "../lib/pgn";
+import { playMove } from "../lib/sound";
+import { labelCounts, positionValue } from "../review/classify";
+import { alternatives, explainMove, playLine, type LineStep } from "../review/explain";
+import { REVIEW_SETTINGS } from "../review/settings";
+import type { StoredReview } from "../review/types";
+import { useReview } from "../review/useReview";
+
+const ARROW_BEST = "rgba(129, 182, 76, 0.9)";
+const ARROW_ALT = "rgba(91, 139, 176, 0.85)";
+const SHOW_LINE_FOR = new Set(["inaccuracy", "mistake", "miss", "blunder"]);
+
+export function ReviewScreen({ gameId }: { gameId: string }) {
+  const r = useReview(gameId);
+  if (r.kind === "loading") return <div className="center muted" aria-busy="true"><span className="spinner" /> Loading game…</div>;
+  if (r.kind === "error")
+    return (
+      <section className="panel narrow">
+        <h2>Can't open this game</h2>
+        <p className="error">{r.message}</p>
+        <button onClick={() => goBack("games")}>← Back</button>
+      </section>
+    );
+  if (r.kind === "idle" || r.kind === "analysing") {
+    const pct = r.kind === "analysing" ? Math.round((r.done / r.total) * 100) : 0;
+    return (
+      <section className="panel narrow analysing">
+        <GameHeader game={r.game} parsed={r.parsed} />
+        {r.kind === "analysing" ? (
+          <>
+            <p>Analysing move {Math.min(Math.ceil(r.done / 2) + 1, Math.ceil(r.parsed.plies.length / 2))} of {Math.ceil(r.parsed.plies.length / 2)}…</p>
+            <div className="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
+            <p className="muted small">Stockfish runs on your phone, so nothing is uploaded. The screen stays on until it's done.</p>
+            <button onClick={r.cancel}>Cancel</button>
+          </>
+        ) : (
+          <>
+            <p className="muted">This game hasn't been reviewed yet.</p>
+            <button className="primary" onClick={r.start}>Review this game</button>
+          </>
+        )}
+      </section>
+    );
+  }
+  return <ReviewView game={r.game} parsed={r.parsed} review={r.review} />;
+}
+
+function GameHeader({ game, parsed }: { game: GameRecord; parsed: ParsedGame }) {
+  const h = parsed.headers;
+  return (
+    <div className="side-head">
+      <button className="link" onClick={() => goBack("games")}>← Games</button>
+      <h2>{game.white.username} vs {game.black.username}</h2>
+      <p className="muted small">{[h.Result && h.Result !== "*" ? h.Result : null, game.opening].filter(Boolean).join(" · ")}</p>
+    </div>
+  );
+}
+
+/** A line shown on the board. `whiteAt[i]` is White's chance after i moves of it, when known. */
+type Line = { title: string; steps: LineStep[]; index: number; startFen: string; whiteAt: (i: number) => number };
+
+function ReviewView({ game, parsed, review }: { game: GameRecord; parsed: ParsedGame; review: StoredReview }) {
+  const [mode, setMode] = useState<"summary" | "moves">("summary");
+  const [ply, setPly] = useState(0);
+  const [line, setLine] = useState<Line | null>(null);
+  const [orientation, setOrientation] = useState<"white" | "black">(game.userColor === "b" ? "black" : "white");
+  const n = parsed.plies.length;
+
+  // White's chance at every position, for the graph and the bar.
+  const whiteValues = useMemo(
+    () => review.positions.map((p) => (p.fen.split(" ")[1] === "w" ? positionValue(p) : 1 - positionValue(p))),
+    [review],
+  );
+
+  const move = ply > 0 ? parsed.plies[ply - 1] : null;
+  const result = ply > 0 ? review.moves[ply - 1] : null;
+  const before = ply > 0 ? review.positions[ply - 1] : null;
+  const after = review.positions[ply];
+
+  const go = useCallback((to: number) => {
+    const t = Math.max(0, Math.min(n, to));
+    if (t === ply + 1) {
+      const m = parsed.plies[t - 1];
+      playMove(m.san.includes("#") ? "end" : m.san.includes("+") ? "check" : m.flags.capture ? "capture" : "move");
+    }
+    setLine(null);
+    setPly(t);
+  }, [n, ply, parsed]);
+
+  const stepLine = useCallback((to: number) => {
+    setLine((l) => {
+      if (!l) return l;
+      const t = Math.max(0, Math.min(l.steps.length, to));
+      if (t === l.index + 1) {
+        const s = l.steps[t - 1];
+        playMove(s.idea?.includes("heckmate") ? "end" : s.san.includes("+") ? "check" : s.san.includes("x") ? "capture" : "move");
+      }
+      return { ...l, index: t };
+    });
+  }, []);
+
+  useEffect(() => {
+    if (mode !== "moves") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      const cur = line ? line.index : ply;
+      const step = line ? stepLine : go;
+      const max = line ? line.steps.length : n;
+      const map: Record<string, () => void> = {
+        ArrowLeft: () => step(cur - 1), ArrowRight: () => step(cur + 1),
+        Home: () => step(0), End: () => step(max),
+        Escape: () => setLine(null),
+      };
+      if (map[e.key]) { e.preventDefault(); map[e.key](); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mode, line, ply, n, go, stepLine]);
+
+  const sentence = move && result && before ? explainMove(move, result, before, after) : null;
+
+  // Arrows: green for the best move, up to two other good moves in blue. Never more than three.
+  const arrows: BoardArrow[] = useMemo(() => {
+    if (line || !before || !result || result.label === "book" || result.label === "forced") return [];
+    const out: BoardArrow[] = [];
+    const best = before.lines[0] ? playLine(before.fen, before.lines[0].pv.slice(0, 1))[0] : undefined;
+    if (best && result.best) out.push({ from: best.from, to: best.to, color: ARROW_BEST });
+    if (result.best) {
+      for (const alt of alternatives(before, REVIEW_SETTINGS.loss.good, winChance)) {
+        if (alt.from + alt.to !== move!.from + move!.to) out.push({ from: alt.from, to: alt.to, color: ARROW_ALT });
+      }
+    }
+    return out.slice(0, 3);
+  }, [line, before, result, move]);
+
+  const altSteps = useMemo(() => (before && result?.best ? alternatives(before, REVIEW_SETTINGS.loss.good, winChance) : []), [before, result]);
+
+  function openBestLine() {
+    if (!before?.lines[0]) return;
+    // The engine's score for its line holds along the whole line.
+    const v = winChance(before.lines[0].score);
+    const white = before.fen.split(" ")[1] === "w" ? v : 1 - v;
+    setLine({ title: "Best line", steps: playLine(before.fen, before.lines[0].pv), index: 0, startFen: before.fen, whiteAt: (i) => (i === 0 ? whiteValues[ply - 1] : white) });
+  }
+  function openPlayedLine() {
+    if (!before) return;
+    const len = Math.max(4, before.lines[0]?.pv.length ?? 6);
+    const steps = playLine(before.fen, parsed.plies.slice(ply - 1, ply - 1 + len).map((p) => p.uci));
+    setLine({ title: "What was played", steps, index: 0, startFen: before.fen, whiteAt: (i) => whiteValues[Math.min(n, ply - 1 + i)] });
+  }
+
+  if (mode === "summary") {
+    return (
+      <Summary game={game} parsed={parsed} review={review} whiteValues={whiteValues}
+        onStart={(at) => { setPly(at); setMode("moves"); }} />
+    );
+  }
+
+  const fen = line ? (line.index === 0 ? line.startFen : line.steps[line.index - 1].fenAfter) : after.fen;
+  const lineStep = line && line.index > 0 ? line.steps[line.index - 1] : null;
+  const lastMove = line ? (lineStep ? { from: lineStep.from, to: lineStep.to } : null)
+    : move && result ? { from: move.from, to: move.to, label: result.label } : null;
+  const barValue = line ? line.whiteAt(line.index) : whiteValues[ply];
+
+  return (
+    <div className="viewer">
+      <div className="board-col">
+        <PlayerRow game={game} side={orientation === "white" ? "b" : "w"} accuracy={review.accuracy} />
+        <div className="board-wrap">
+          <EvalBar ev={line ? barFromWhite(barValue) : barFrom(barValue, review, ply)} orientation={orientation} />
+          <GameBoard id="review" fen={fen} orientation={orientation} lastMove={lastMove} arrows={arrows} />
+        </div>
+        <PlayerRow game={game} side={orientation === "white" ? "w" : "b"} accuracy={review.accuracy} />
+      </div>
+
+      <aside className="side panel">
+        <div className="side-head row-between">
+          <button className="link" onClick={() => setMode("summary")}>← Summary</button>
+          <button className="link" onClick={() => setOrientation((o) => (o === "white" ? "black" : "white"))} aria-label="Flip board">⇅ Flip</button>
+        </div>
+
+        {line ? (
+          <LinePanel line={line} onStep={stepLine} onResume={() => setLine(null)} moveNo={ply} />
+        ) : (
+          <>
+            {result && sentence ? (
+              <div className="explain" data-testid="explanation" style={{ borderColor: LABEL_META[result.label].color }}>
+                <div className="explain-head">
+                  <Badge label={result.label} size={26} title={false} />
+                  <strong style={{ color: LABEL_META[result.label].color }}>{LABEL_META[result.label].name}</strong>
+                  <SpeakButton text={sentence} />
+                </div>
+                <p>{sentence}</p>
+                {altSteps.length > 0 && result.best && (
+                  <ul className="alts">
+                    {altSteps.map((a) => (
+                      <li key={a.san}><span className="dot" style={{ background: ARROW_ALT }} /> {a.san} was also good{a.idea ? `: ${a.idea.toLowerCase()}` : ""}.</li>
+                    ))}
+                  </ul>
+                )}
+                {result.best && (
+                  <div className="row">
+                    <button className={SHOW_LINE_FOR.has(result.label) ? "primary" : ""} onClick={openBestLine}>Show best line</button>
+                    <button onClick={openPlayedLine}>What was played</button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="explain muted">Step through the game to see each move explained.</div>
+            )}
+            <ReviewMoveList plies={parsed.plies} moves={review.moves} current={ply} onSelect={go} />
+          </>
+        )}
+
+        <div className="nav" role="toolbar" aria-label="Move navigation">
+          {line ? (
+            <>
+              <button onClick={() => stepLine(0)} aria-label="Line start" disabled={line.index === 0}>⏮</button>
+              <button onClick={() => stepLine(line.index - 1)} aria-label="Previous move" disabled={line.index === 0}>◀</button>
+              <button onClick={() => stepLine(line.index + 1)} aria-label="Next move" disabled={line.index === line.steps.length}>▶</button>
+              <button className="primary resume" onClick={() => setLine(null)}>Resume</button>
+            </>
+          ) : (
+            <>
+              <button onClick={() => go(0)} aria-label="First move" disabled={ply === 0}>⏮</button>
+              <button onClick={() => go(ply - 1)} aria-label="Previous move" disabled={ply === 0}>◀</button>
+              <button onClick={() => go(ply + 1)} aria-label="Next move" disabled={ply === n}>▶</button>
+              <button onClick={() => go(n)} aria-label="Last move" disabled={ply === n}>⏭</button>
+            </>
+          )}
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+/** The eval bar's input, built from stored results (the review needs no live engine). */
+function barFrom(white: number, review: StoredReview, ply: number) {
+  const p = review.positions[ply];
+  const turn = p.fen.split(" ")[1] as "w" | "b";
+  const l = p.lines[0];
+  if (!l) {
+    const result = white === 1 ? "1-0" : white === 0 ? "0-1" : "1/2-1/2";
+    return { score: { cp: 0 }, depth: 0, best: null, final: true, result } as const;
+  }
+  const score = turn === "w" ? l.score : l.score.mate !== undefined ? { mate: -l.score.mate } : { cp: -l.score.cp! };
+  return { score, depth: l.depth, best: null, final: true };
+}
+
+/** Bar input from a winning chance alone (inside a line, where only the chance is known). */
+function barFromWhite(white: number) {
+  const cp = Math.round(Math.log(white / (1 - white)) / REVIEW_SETTINGS.winK);
+  return { score: Number.isFinite(cp) ? { cp } : { mate: white > 0.5 ? 1 : -1 }, depth: 0, best: null, final: true };
+}
+
+function PlayerRow({ game, side, accuracy }: { game: GameRecord; side: "w" | "b"; accuracy: StoredReview["accuracy"] }) {
+  const p = side === "w" ? game.white : game.black;
+  const acc = accuracy[side];
+  return (
+    <div className="player">
+      <span className={`swatch ${side === "w" ? "white" : "black"}`} />
+      <span className="name">{p.username}</span>
+      {p.rating && <span className="muted">({p.rating})</span>}
+      {acc !== null && <span className="acc-chip">{acc.toFixed(1)}</span>}
+    </div>
+  );
+}
+
+function LinePanel({ line, onStep, onResume, moveNo }: { line: Line; onStep: (i: number) => void; onResume: () => void; moveNo: number }) {
+  const startNo = Number(line.startFen.split(" ")[5]);
+  const blackFirst = line.startFen.split(" ")[1] === "b";
+  const current = line.index > 0 ? line.steps[line.index - 1] : null;
+  return (
+    <div className="line-panel" data-testid="line-panel">
+      <div className="row-between">
+        <strong>{line.title}</strong>
+        <button className="link" onClick={onResume}>Resume at move {Math.ceil(moveNo / 2)} →</button>
+      </div>
+      <div className="line-flow">
+        {line.steps.map((s, i) => {
+          const no = startNo + Math.floor((i + (blackFirst ? 1 : 0)) / 2);
+          const num = s.color === "w" ? `${no}.` : i === 0 ? `${no}…` : "";
+          return (
+            <button key={i} className={`line-chip${i + 1 === line.index ? " current" : ""}${s.idea ? " has-idea" : ""}`} onClick={() => onStep(i + 1)}>
+              {num && <span className="moveno">{num}</span>}{s.san}
+            </button>
+          );
+        })}
+      </div>
+      <p className="line-idea" aria-live="polite">
+        {current ? <><strong>{current.san}</strong>{current.idea ? `: ${current.idea}.` : ""}</> : <span className="muted">Tap ▶ to play the line move by move.</span>}
+      </p>
+    </div>
+  );
+}
+
+function Summary({ game, parsed, review, whiteValues, onStart }: {
+  game: GameRecord; parsed: ParsedGame; review: StoredReview; whiteValues: number[]; onStart: (ply: number) => void;
+}) {
+  const counts = labelCounts(parsed.plies, review.moves);
+  const rows = LABEL_ORDER.filter((l) => counts.w[l] || counts.b[l]);
+  const acc = (v: number | null) => (v === null ? "–" : v.toFixed(1));
+  return (
+    <section className="summary">
+      <div className="panel">
+        <GameHeader game={game} parsed={parsed} />
+        <div className="acc-row">
+          <div className="acc-card"><span className="swatch white" /> <span className="name">{game.white.username}</span><span className="acc">{acc(review.accuracy.w)}</span><span className="muted small">Accuracy</span></div>
+          <div className="acc-card"><span className="swatch black" /> <span className="name">{game.black.username}</span><span className="acc">{acc(review.accuracy.b)}</span><span className="muted small">Accuracy</span></div>
+        </div>
+        <EvalGraph values={whiteValues} moves={review.moves} onSelect={(p) => onStart(Math.max(1, p))} />
+        <p className="muted small">Tap the graph to jump to that move.</p>
+      </div>
+      <div className="panel">
+        <table className="label-table">
+          <thead><tr><th>{game.white.username}</th><th /><th>{game.black.username}</th></tr></thead>
+          <tbody>
+            {rows.map((l) => (
+              <tr key={l}>
+                <td style={{ color: LABEL_META[l].color }}>{counts.w[l] ?? 0}</td>
+                <td><span className="label-cell"><Badge label={l} size={22} /> {LABEL_META[l].name}</span></td>
+                <td style={{ color: LABEL_META[l].color }}>{counts.b[l] ?? 0}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <button className="primary wide" onClick={() => onStart(1)}>Start review</button>
+        <p className="muted small center-text">
+          Labels are close to chess.com's but not identical.
+          {review.durationMs ? ` Analysed on this device in ${Math.round(review.durationMs / 1000)} s (${review.nodes.toLocaleString()} nodes per move).` : ""}
+        </p>
+      </div>
+    </section>
+  );
+}

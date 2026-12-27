@@ -1,0 +1,94 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { db, type GameRecord } from "../db";
+import { getEngine } from "../engine/engine";
+import { parseGame, type ParsedGame } from "../lib/pgn";
+import { keepAwake } from "../lib/wakeLock";
+import { analysePositions, buildReview, needsNewAnalysis, refreshReview } from "./analyse";
+import { loadOpenings, type OpeningIndex } from "./openings";
+import { REVIEW_SETTINGS } from "./settings";
+import type { StoredReview } from "./types";
+
+export type ReviewState =
+  | { kind: "loading" }
+  | { kind: "error"; message: string }
+  | { kind: "idle"; game: GameRecord; parsed: ParsedGame }
+  | { kind: "analysing"; game: GameRecord; parsed: ParsedGame; done: number; total: number }
+  | { kind: "ready"; game: GameRecord; parsed: ParsedGame; review: StoredReview };
+
+const openingsOrNull = (): Promise<OpeningIndex | null> => loadOpenings().catch(() => null);
+
+/** Load a game and its saved review. Tapping a game starts its review straight away. */
+export function useReview(gameId: string, autoStart = true): ReviewState & { start(): void; cancel(): void } {
+  const [state, setState] = useState<ReviewState>({ kind: "loading" });
+  const ctrl = useRef<AbortController | null>(null);
+  const base = useRef<{ game: GameRecord; parsed: ParsedGame } | null>(null);
+
+  const start = useCallback(async () => {
+    const b = base.current;
+    if (!b || ctrl.current) return;
+    const c = (ctrl.current = new AbortController());
+    // A cancelled run must not overwrite the state of a newer one (React may remount the screen).
+    const set = (st: ReviewState) => !c.signal.aborted && setState(st);
+    const release = await keepAwake();
+    try {
+      const engine = getEngine();
+      await engine.ready;
+      const total = b.parsed.plies.length + 1;
+      const t0 = performance.now();
+      set({ kind: "analysing", ...b, done: 0, total });
+      const positions = await analysePositions(engine, b.parsed, {
+        signal: c.signal,
+        onProgress: (done) => set({ kind: "analysing", ...b, done, total }),
+      });
+      if (!positions) {
+        if (ctrl.current === c) setState({ kind: "idle", ...b });
+        return;
+      }
+      const review = buildReview(b.game.id, b.parsed, positions, { engine: engine.name, nodes: REVIEW_SETTINGS.engine.nodes, createdAt: Date.now(), durationMs: Math.round(performance.now() - t0) }, await openingsOrNull());
+      await db.reviews.put(review);
+      set({ kind: "ready", ...b, review });
+    } catch (e) {
+      set({ kind: "error", message: e instanceof Error ? e.message : "The review failed." });
+    } finally {
+      release();
+      if (ctrl.current === c) ctrl.current = null;
+    }
+  }, []);
+
+  // Cancel keeps ctrl.current until the run ends, so the run itself can go back to "idle".
+  const cancel = useCallback(() => ctrl.current?.abort(), []);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const game = await db.games.get(gameId);
+      if (!alive) return;
+      if (!game) return setState({ kind: "error", message: "That game isn't on this device any more." });
+      let parsed: ParsedGame;
+      try {
+        parsed = parseGame(game.pgn);
+      } catch (e) {
+        return setState({ kind: "error", message: e instanceof Error ? e.message : "Couldn't read this game." });
+      }
+      if (game.isNew) void db.games.update(game.id, { isNew: false });
+      base.current = { game, parsed };
+      const saved = await db.reviews.get(gameId);
+      if (!alive) return;
+      if (saved && !needsNewAnalysis(saved)) {
+        const fresh = refreshReview(saved, parsed, await openingsOrNull());
+        if (fresh !== saved) await db.reviews.put(fresh);
+        if (alive) setState({ kind: "ready", game, parsed, review: fresh });
+        return;
+      }
+      setState({ kind: "idle", game, parsed });
+      if (autoStart) void start();
+    })();
+    return () => {
+      alive = false;
+      ctrl.current?.abort();
+      ctrl.current = null;
+    };
+  }, [gameId, autoStart, start]);
+
+  return { ...state, start, cancel };
+}

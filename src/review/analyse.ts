@@ -46,7 +46,7 @@ export function buildReview(
   gameId: string,
   game: ParsedGame,
   positions: PositionAnalysis[],
-  meta: { engine: string; nodes: number; createdAt: number },
+  meta: { engine: string; nodes: number; createdAt: number; durationMs?: number },
   openings: OpeningIndex | null,
   settings: ReviewSettings = REVIEW_SETTINGS,
 ): StoredReview {
@@ -70,5 +70,5 @@ export function needsNewAnalysis(r: StoredReview, settings: ReviewSettings = REV
 /** Re-label a saved review if the settings changed since it was made. */
 export function refreshReview(r: StoredReview, game: ParsedGame, openings: OpeningIndex | null, settings: ReviewSettings = REVIEW_SETTINGS): StoredReview {
   if (r.settingsVersion === settings.version) return r;
-  return buildReview(r.gameId, game, r.positions, { engine: r.engine, nodes: r.nodes, createdAt: r.createdAt }, openings, settings);
+  return buildReview(r.gameId, game, r.positions, { engine: r.engine, nodes: r.nodes, createdAt: r.createdAt, durationMs: r.durationMs }, openings, settings);
 }
