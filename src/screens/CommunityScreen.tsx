@@ -1,6 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useMemo, useState } from "react";
-import { CATEGORIES, CLUB_URL, community, leaderboard, useCommunity, type Category } from "../community/community";
+import { CATEGORIES, community, leaderboard, useCommunity, type Category } from "../community/community";
 import { db } from "../db";
 import { timeAgo } from "../lib/format";
 
@@ -22,6 +22,17 @@ export function CommunityScreen() {
   const myRow = board.find((m) => m.username === me);
   const clubName = c.club?.name ?? "Chess +254";
 
+  if (c.hidden) {
+    return (
+      <section className="insight community">
+        <div className="panel coming-soon" data-testid="coming-soon">
+          <h2>Community</h2>
+          <p className="soon-big">Coming soon</p>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="insight community">
       <header className="club-head">
@@ -40,15 +51,7 @@ export function CommunityScreen() {
         )}
       </header>
 
-      {c.hidden ? (
-        <div className="panel empty-state coming-soon" data-testid="coming-soon">
-          <span className="soon-chip">Coming soon</span>
-          <h3>The {clubName} leaderboard</h3>
-          <p className="muted">Everyone in the club, ranked from highest to lowest in rapid, blitz, bullet and daily.
-            chess.com isn't sharing the club's member list yet. The app checks again every day and switches it on by itself.</p>
-          <a className="button" href={CLUB_URL} target="_blank" rel="noreferrer">Open the club on chess.com</a>
-        </div>
-      ) : (
+      {(
         <>
           {c.progress && c.progress.total > 0 && (
             <div className="backlog">

@@ -9,8 +9,14 @@ export const REVIEW_SETTINGS: ReviewSettings = {
   version: 2,
 
   engine: {
-    /** Fixed node count per position, so results are repeatable. Tune for the phone. */
-    nodes: 200_000,
+    /**
+     * Fixed node count per position, so results are repeatable. The engine keeps its hash from
+     * one position to the next in a game, which at 100k nodes labels mistakes as well as 200k
+     * nodes with a cleared hash, in half the time (checked on two games against 1M nodes).
+     */
+    nodes: 100_000,
+    /** Book moves are labelled Book whatever the engine says: a short search is enough for the graph. */
+    bookNodes: 15_000,
     multipv: 2,
   },
 
@@ -67,7 +73,7 @@ export const REVIEW_SETTINGS: ReviewSettings = {
 
 export interface ReviewSettings {
   version: number;
-  engine: { nodes: number; multipv: number };
+  engine: { nodes: number; bookNodes: number; multipv: number };
   winK: number;
   bands: { winning: number; equalLow: number; equalHigh: number; losing: number };
   bestEpsilon: number;

@@ -515,3 +515,8 @@ button.big { position: relative; font-size: 1.1rem; padding: 14px 28px; border-r
 .coming-soon h3 { margin-top: 8px; }
 .coming-soon p { max-width: 46ch; }
 .coming-soon .button { margin-top: 8px; text-decoration: none; }
+.coming-soon { text-align: center; padding: 48px 18px; }
+.soon-big { font-size: 1.6rem; font-weight: 800; color: #f7c631; margin: 6px 0 0; }
+.topbar .back { margin-left: -6px; }
+.topbar { justify-content: flex-start; gap: 2px; }
+.brand { margin-right: auto; }

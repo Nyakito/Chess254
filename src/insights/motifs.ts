@@ -9,6 +9,13 @@ export interface MotifInfo {
   motif: Motif;
   /** The piece that carries it out: the forking knight, the pinning bishop. */
   piece?: PieceSymbol;
+  /** The first move of the line, in SAN. */
+  san?: string;
+  /** What it hits: both pieces of a fork; front then back for a pin or skewer; the piece taken when hanging. */
+  targets?: { type: PieceSymbol; square: string }[];
+  /** Material won along the line (pawn 1, minor 3, rook 5, queen 9). */
+  swing?: number;
+  mateIn?: number;
 }
 
 const FILES = "abcdefgh";
@@ -28,7 +35,8 @@ export function detectMotif(fen: string, pv: string[], score?: Score): MotifInfo
   const first = pv[0];
   if (!first) return { motif: "other" };
 
-  if (score?.mate !== undefined && score.mate > 0) return { motif: isBackRankMate(fen, pv) ? "backRank" : "mate" };
+  const san = (() => { try { return new Chess(fen).move({ from: first.slice(0, 2), to: first.slice(2, 4), promotion: first[4] }).san; } catch { return undefined; } })();
+  if (score?.mate !== undefined && score.mate > 0) return { motif: isBackRankMate(fen, pv) ? "backRank" : "mate", san, mateIn: score.mate };
 
   const gainNow = captureGainOfMove(c, first);
   let m: Move;
@@ -39,16 +47,18 @@ export function detectMotif(fen: string, pv: string[], score?: Score): MotifInfo
   }
   const swing = materialSwing(fen, pv.slice(0, 8), me);
   // A capture that wins at least a minor piece outright: it was left hanging.
-  if (m.captured && m.captured !== "p" && gainNow >= 3) return { motif: "hanging", piece: m.captured };
+  const taken = m.captured ? [{ type: m.captured, square: m.to }] : undefined;
+  if (m.captured && m.captured !== "p" && gainNow >= 3) return { motif: "hanging", piece: m.captured, san, targets: taken, swing };
   if (swing >= 2) {
-    if (isFork(c, m, me)) return { motif: "fork", piece: m.piece };
+    const fork = forkTargets(c, m, me);
+    if (fork) return { motif: "fork", piece: m.piece, san, targets: fork, swing };
     const ray = pinOrSkewer(c, m, me);
-    if (ray) return { motif: ray, piece: m.piece };
-    if (isDiscovered(fen, c, m, me)) return { motif: "discovered", piece: m.piece };
-    if (m.captured && gainNow >= 2) return { motif: "hanging", piece: m.captured };
-    return { motif: "material" };
+    if (ray) return { motif: ray.kind, piece: m.piece, san, targets: ray.targets, swing };
+    if (isDiscovered(fen, c, m, me)) return { motif: "discovered", piece: m.piece, san, swing };
+    if (m.captured && gainNow >= 2) return { motif: "hanging", piece: m.captured, san, targets: taken, swing };
+    return { motif: "material", san, swing };
   }
-  return { motif: "other" };
+  return { motif: "other", san };
 }
 
 /** Pieces won minus pieces lost by `me` along the line (pawn 1, minor 3, rook 5, queen 9). */
@@ -84,34 +94,38 @@ function captureGainOfMove(c: Chess, uci: string): number {
 }
 
 /** The moved piece attacks two or more targets worth taking: the king, or pieces worth more or undefended. */
-function isFork(after: Chess, m: Move, me: Color): boolean {
+function forkTargets(after: Chess, m: Move, me: Color): { type: PieceSymbol; square: string }[] | null {
   const them: Color = me === "w" ? "b" : "w";
-  let targets = 0;
+  const targets: { type: PieceSymbol; square: string }[] = [];
   for (const { square, type } of pieces(after, them)) {
     if (type === "p") continue;
     if (!after.attackers(square, me).includes(m.to as Square)) continue;
     const worthIt = type === "k" || VALUE[type] > VALUE[m.piece] || !after.isAttacked(square, them);
-    if (worthIt) targets++;
+    if (worthIt) targets.push({ type, square });
   }
-  return targets >= 2;
+  // The king first, then the most valuable.
+  targets.sort((a, b) => (b.type === "k" ? 100 : VALUE[b.type]) - (a.type === "k" ? 100 : VALUE[a.type]));
+  return targets.length >= 2 ? targets.slice(0, 2) : null;
 }
 
 /** A bishop, rook or queen lines up two enemy pieces: a pin if the one behind is worth more, else a skewer. */
-function pinOrSkewer(after: Chess, m: Move, me: Color): "pin" | "skewer" | null {
+function pinOrSkewer(after: Chess, m: Move, me: Color): { kind: "pin" | "skewer"; targets: { type: PieceSymbol; square: string }[] } | null {
   if (!["b", "r", "q"].includes(m.piece)) return null;
   const rays = m.piece === "q" ? [...RAYS.b, ...RAYS.r] : RAYS[m.piece as "b" | "r"];
   const f0 = FILES.indexOf(m.to[0]), r0 = Number(m.to[1]);
   for (const [df, dr] of rays) {
-    const hits: { type: PieceSymbol; color: Color }[] = [];
+    const hits: { type: PieceSymbol; color: Color; square: string }[] = [];
     for (let f = f0 + df, r = r0 + dr; f >= 0 && f < 8 && r >= 1 && r <= 8 && hits.length < 2; f += df, r += dr) {
-      const p = after.get(`${FILES[f]}${r}` as Square);
-      if (p) hits.push(p);
+      const sq = `${FILES[f]}${r}`;
+      const p = after.get(sq as Square);
+      if (p) hits.push({ ...p, square: sq });
     }
     if (hits.length < 2 || hits.some((h) => h.color === me)) continue;
     const [front, back] = hits;
     const v = (t: PieceSymbol) => (t === "k" ? 100 : VALUE[t]);
-    if (back.type !== "p" && v(back.type) > v(front.type)) return "pin";
-    if (front.type !== "p" && v(front.type) > v(back.type) && back.type !== "p") return "skewer";
+    const targets = [{ type: front.type, square: front.square }, { type: back.type, square: back.square }];
+    if (back.type !== "p" && v(back.type) > v(front.type)) return { kind: "pin", targets };
+    if (front.type !== "p" && v(front.type) > v(back.type) && back.type !== "p") return { kind: "skewer", targets };
   }
   return null;
 }

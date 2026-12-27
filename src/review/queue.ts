@@ -3,7 +3,7 @@ import { db } from "../db";
 import { getEngine } from "../engine/engine";
 import { parseGame } from "../lib/pgn";
 import { keepAwake } from "../lib/wakeLock";
-import { analysePositions, buildReview, needsNewAnalysis } from "./analyse";
+import { analysePositions, bookPliesOf, buildReview, needsNewAnalysis } from "./analyse";
 import { loadOpenings } from "./openings";
 import { REVIEW_SETTINGS } from "./settings";
 
@@ -109,6 +109,7 @@ class ReviewQueue {
           const t0 = performance.now();
           const positions = await analysePositions(engine, parsed, {
             signal: c.signal,
+            bookPlies: bookPliesOf(parsed, openings),
             onProgress: (done, total) => this.set({ progress: done / total }),
           });
           if (!positions) break; // paused or held: this game starts again next time

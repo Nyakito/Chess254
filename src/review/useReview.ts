@@ -3,7 +3,7 @@ import { db, type GameRecord } from "../db";
 import { getEngine } from "../engine/engine";
 import { parseGame, type ParsedGame } from "../lib/pgn";
 import { keepAwake } from "../lib/wakeLock";
-import { analysePositions, buildReview, needsNewAnalysis, refreshReview } from "./analyse";
+import { analysePositions, bookPliesOf, buildReview, needsNewAnalysis, refreshReview } from "./analyse";
 import { loadOpenings, type OpeningIndex } from "./openings";
 import { REVIEW_SETTINGS } from "./settings";
 import type { PositionAnalysis, StoredReview } from "./types";
@@ -49,6 +49,7 @@ export function useReview(gameId: string, autoStart = true): ReviewState & { sta
       let lastPaint = 0;
       const positions = await analysePositions(engine, b.parsed, {
         signal: c.signal,
+        bookPlies: bookPliesOf(b.parsed, openings),
         onProgress: (done, _t, ps) => { live = { done, positions: ps, searching: null }; show(); },
         // Engine updates come many times a second; repaint at most every 120 ms.
         onSearch: (index, lines) => {

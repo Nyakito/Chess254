@@ -91,7 +91,7 @@ While building, hide menu items and buttons whose feature doesn't exist yet. Not
 - **Summary first:** accuracy for both players, an evaluation graph, and a table counting each move label per player.
 - **Then move by move:** board, evaluation bar, move list, and back/forward buttons (arrow keys on a computer).
 - **On each move:** colour the from and to squares with the label's colour, put its round badge on the corner of the destination square, and show the same badge in the move list.
-- Show one plain sentence, such as "Nf3 is a mistake. It leaves the bishop on c4 undefended." Only state things checked from the position or the engine line. If no reason can be verified, show just the label and the better move.
+- Show one or two plain sentences that say **why**, such as "Qh4 is a blunder. It leaves the queen on h4 hanging: Nxh4 wins it for free. Better was Nc6." For inaccuracies, mistakes and blunders, run the opponent's best reply through the same detector as Mistake patterns and name what it does: checkmate, back-rank mate, a fork (and of which pieces), a pin, a skewer, a discovered attack, a free piece, or winning material. With no single tactic, say what the move did to the game from the winning chances ("It throws away a winning position.") and give the strongest reply. Then name the better move and, when the board proves it, what it does ("Better was Nf3, which wins the knight on e5 for free."). Misses, Brilliants and Greats say what the move achieves the same way.
 - **Listen:** every explanation is text first, with a speaker button that reads it aloud using the device's own voice (Web Speech API, so it works offline and sends nothing). It's off until tapped, respects the mute button, and is hidden on browsers without speech.
 - Draw a green arrow for the best move, with a "Show line" button that plays out the engine's line.
 - **Lines in detail:** for a miss, blunder, mistake or inaccuracy (and on request for any move), show the complete line, not just one move:
@@ -127,7 +127,7 @@ Colours are starting points. Always show the symbol too, so the labels don't dep
 
 ### How to label a move
 
-Search every position with `MultiPV 2` and a fixed node count, so results are repeatable. Start with 200,000 nodes and tune for my phone. UCI scores are from the side to move, so convert them all to the moving player's side before comparing.
+Search every position with `MultiPV 2` and a fixed node count, so results are repeatable. Use 100,000 nodes, clearing the engine's hash once at the start of each game and keeping it from one position to the next: on two test games, checked against 1,000,000 nodes, that labels mistakes, blunders and special moves at least as well as 200,000 nodes with a cleared hash, in half the time. Book positions get only 15,000 nodes, since their label doesn't depend on the engine. A saved review made with more nodes is kept, not redone. UCI scores are from the side to move, so convert them all to the moving player's side before comparing.
 
 Turn the engine score `cp` into winning chances from 0 to 1:
 
@@ -305,6 +305,7 @@ Used for "Play it out" only. Offer levels from beginner to full strength. Read t
 - Dark theme with a green and cream board, large and clean, familiar to a chess.com user but clearly its own app with its own name.
 - **Polish matters:** every screen, menu and the pieces should look finished, not like a prototype: consistent spacing and type, icons instead of bare text where it helps, clear pressed and loading states, and smooth transitions. Use react-chessboard's default pieces throughout: the "cburnett" set by Colin M.L. Burnett (CC BY-SA 3.0), credited on the About page and in the README.
 - Phone first: board at full width, controls within thumb reach. On a computer, put the panel beside the board.
+- Every screen except home has a back button at the left of the top bar and a home button at the right, so there's always a way back.
 - Drag pieces or tap to move, show legal moves as dots, highlight the last move, and allow flipping the board.
 - Smooth piece movement and simple move sounds, with a mute button.
 
@@ -341,7 +342,7 @@ A "Share my week" button on the weekly report draws a 1080×1920 picture (a What
 A leaderboard of the **Chess +254 club on chess.com** (`chess.com/club/chess-254`), highest rated first, with tabs for rapid, blitz, bullet and daily.
 
 - There's no server, so "everyone using the app" can't be known. The club's members stand in for it: `/pub/club/chess-254/members`.
-- chess.com currently refuses to list this club's members (it answers 403). While it does, the screen and its home tile say **Coming soon**, with a link to the club, and the app checks again once a day. It switches on by itself when chess.com shares the list.
+- chess.com currently refuses to list this club's members (it answers 403). While it does, the screen shows only "Community" and **Coming soon**, with no explanation, and the home tile carries a "Coming soon" tag. The app checks again once a day and switches it on by itself.
 - Ratings come from `/pub/player/{username}/stats` (`chess_rapid.last.rating` and so on), fetched one at a time, cached, and refreshed at most once a day, filling the list in as they arrive.
 - Mark my own row, show my rank, and link each name to its chess.com profile.
 

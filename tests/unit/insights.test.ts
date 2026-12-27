@@ -27,10 +27,10 @@ describe("clocks", () => {
 
 describe("motifs, checked on the board", () => {
   it("knight fork of king and rook", () => {
-    expect(detectMotif("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1", ["d5c7", "e8d7", "c7a8"], { cp: 500 })).toEqual({ motif: "fork", piece: "n" });
+    expect(detectMotif("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1", ["d5c7", "e8d7", "c7a8"], { cp: 500 })).toMatchObject({ motif: "fork", piece: "n", san: "Nc7+", targets: [{ type: "k", square: "e8" }, { type: "r", square: "a8" }] });
   });
   it("skewer: check the king, take the queen behind it", () => {
-    expect(detectMotif("8/1q6/8/8/1k6/8/7K/4R3 w - - 0 1", ["e1b1", "b4c5", "b1b7"], { cp: 600 })).toEqual({ motif: "skewer", piece: "r" });
+    expect(detectMotif("8/1q6/8/8/1k6/8/7K/4R3 w - - 0 1", ["e1b1", "b4c5", "b1b7"], { cp: 600 })).toMatchObject({ motif: "skewer", piece: "r", targets: [{ type: "k", square: "b4" }, { type: "q", square: "b7" }] });
   });
   it("a free queen", () => {
     expect(detectMotif("4k3/8/8/8/7q/5N2/8/4K3 w - - 0 1", ["f3h4"], { cp: 900 }).motif).toBe("hanging");

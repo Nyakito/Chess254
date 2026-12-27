@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "./db";
 import { isMuted, setMuted } from "./lib/sound";
 import { stopSpeaking } from "./lib/speech";
-import { navigate, useRoute } from "./lib/router";
+import { goBack, navigate, useRoute } from "./lib/router";
 import { useAutoSync } from "./sync/useSync";
 import { AboutScreen } from "./screens/AboutScreen";
 import { ConnectScreen } from "./screens/ConnectScreen";
@@ -43,6 +43,11 @@ export function App() {
   return (
     <div className="app">
       <header className="topbar">
+        {route[0] && (
+          <button className="icon back" aria-label="Back" onClick={() => goBack("")}>
+            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" d="M15 5l-7 7 7 7" /></svg>
+          </button>
+        )}
         <a className="brand" href="#/" onClick={(e) => { e.preventDefault(); navigate(""); }}>
           <img src={`${import.meta.env.BASE_URL}icons/favicon-64.png`} alt="" width={30} height={30} />
           <span>Chess +254</span>
@@ -57,6 +62,11 @@ export function App() {
                 : <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />}
             </svg>
           </button>
+          {route[0] && (
+            <button className="icon" aria-label="Home" onClick={() => navigate("")}>
+              <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z" /></svg>
+            </button>
+          )}
           <button className="icon" aria-label="Settings" onClick={() => navigate("settings")}>
             <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
               <path fill="currentColor" d="M19.4 13a7.7 7.7 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.7 7.7 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)" />

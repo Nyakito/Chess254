@@ -98,7 +98,6 @@ export function HomeScreen() {
         <Tile icon="paste" color="#a88865" title="Review a PGN" sub="Paste or open a file" to="paste" />
       </div>
 
-      <p className="home-foot muted small">Dedicated to the Chess +254 WhatsApp group · <button className="link" onClick={() => navigate("about")}>About</button></p>
     </section>
   );
 }

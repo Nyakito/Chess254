@@ -450,9 +450,6 @@ function Summary({ game, parsed, review, whiteValues, onStart }: {
           </tbody>
         </table>
         <button className="primary wide" onClick={() => onStart(1)}>Start review</button>
-        {review.durationMs ? (
-          <p className="muted small center-text">Analysed on this device in {Math.round(review.durationMs / 1000)} s ({review.nodes.toLocaleString()} nodes per move).</p>
-        ) : null}
       </div>
     </section>
   );

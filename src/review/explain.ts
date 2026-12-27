@@ -2,6 +2,8 @@ import { Chess, type Move } from "chess.js";
 import { LABEL_META } from "../components/Badge";
 import type { PlyInfo } from "../lib/pgn";
 import type { Score } from "../engine/score";
+import { detectMotif, type MotifInfo } from "../insights/motifs";
+import { REVIEW_SETTINGS } from "./settings";
 import type { MoveResult, PositionAnalysis } from "./types";
 
 const PIECE: Record<string, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
@@ -53,13 +55,11 @@ function sanOf(fen: string, uci: string | null | undefined): string | null {
   return playLine(fen, [uci])[0]?.san ?? null;
 }
 
-function mateText(s: Score | undefined): number | null {
-  return s?.mate !== undefined && s.mate > 0 ? s.mate : null;
-}
 
 /**
  * One or two plain sentences for a move. Only facts checked on the board or in the engine's
- * line are stated; with nothing verifiable, it's just the label and the better move.
+ * line are stated: what the opponent's best reply does (checkmate, a fork, a pin, a free piece,
+ * winning material), checked with the same detector as the mistake patterns, and the better move.
  */
 export function explainMove(ply: PlyInfo, r: MoveResult, before: PositionAnalysis, after: PositionAnalysis): string {
   const name = LABEL_META[r.label].name.toLowerCase();
@@ -71,26 +71,87 @@ export function explainMove(ply: PlyInfo, r: MoveResult, before: PositionAnalysi
   }
   const article = /^[aeiou]/.test(name) ? "an" : "a";
   let text = `${ply.san} is ${r.label === "excellent" || r.label === "good" ? name : `${article} ${name}`}.`;
+  const opponent = ply.color === "w" ? "Black" : "White";
+  const bestLine = before.lines[0];
+  const bestIdea = bestLine && r.best ? detectMotif(before.fen, bestLine.pv, bestLine.score) : null;
+
+  if (r.label === "brilliant" || r.label === "great") {
+    const idea = bestIdea ? whatItDoes(bestIdea) : null;
+    return idea ? `${text} It ${idea}.` : text;
+  }
+
+  if (r.label === "miss") {
+    if (!bestSan) return text;
+    const idea = bestIdea ? whatItDoes(bestIdea) : null;
+    return idea ? `${text} ${bestSan} ${idea}.` : `${text} ${bestSan} would have kept a winning position.`;
+  }
 
   if (["inaccuracy", "mistake", "blunder"].includes(r.label)) {
-    // What the opponent's best reply does, from the engine's line in the position after the move.
+    // Why it's bad: what the opponent's best reply does, from the engine's line after the move.
     const reply = after.lines[0];
-    const mateIn = mateText(reply?.score);
-    const step = reply ? playLine(after.fen, reply.pv.slice(0, 1))[0] : undefined;
-    if (mateIn) text += ` It allows checkmate in ${mateIn}.`;
-    else if (step?.idea?.startsWith("Takes the") && !ply.flags.capture) {
-      text += ` It lets ${step.san} take the ${step.idea.split(" ")[2]} on ${step.to}.`;
-    }
+    const threat = reply ? detectMotif(after.fen, reply.pv, reply.score) : null;
+    const why = threat ? replyDoes(threat, opponent) : null;
+    text += ` ${why ?? swingSentence(r, opponent, threat?.san)}`;
   }
-  if (r.label === "miss" && bestSan) {
-    const best = playLine(before.fen, r.best ? [r.best] : [])[0];
-    const mateIn = mateText(before.lines[0]?.score);
-    if (mateIn) return `${text} ${bestSan} would have led to checkmate in ${mateIn}.`;
-    if (best?.idea?.startsWith("Takes the")) return `${text} ${bestSan} would have taken the ${best.idea.split(" ")[2]}.`;
-    return `${text} ${bestSan} would have kept a winning position.`;
+
+  if (bestSan) {
+    const idea = bestIdea && bestIdea.motif !== "other" ? whatItDoes(bestIdea) : null;
+    text += idea ? ` Better was ${bestSan}, which ${idea}.` : ` Better was ${bestSan}.`;
   }
-  if (bestSan) text += ` The best move was ${bestSan}.`;
   return text;
+}
+
+const piece = (t: string) => PIECE[t] ?? "piece";
+
+/** "Nxe5 wins the queen on e5 for free.", or null when the reply has no clear tactic. */
+function replyDoes(m: MotifInfo, side: string): string | null {
+  const [a, b] = m.targets ?? [];
+  switch (m.motif) {
+    case "mate": return `It lets ${side} checkmate in ${m.mateIn}, starting with ${m.san}.`;
+    case "backRank": return `It allows a back-rank checkmate: ${side} mates in ${m.mateIn}, starting with ${m.san}.`;
+    case "hanging": return a ? `It leaves the ${piece(a.type)} on ${a.square} hanging: ${m.san} wins it for free.` : null;
+    case "fork": return a && b ? `It allows ${m.san}, a ${piece(m.piece!)} fork of the ${piece(a.type)} and the ${piece(b.type)}.` : null;
+    case "pin": return a && b ? `It allows ${m.san}, pinning the ${piece(a.type)} on ${a.square} to the ${piece(b.type)}.` : null;
+    case "skewer": return a && b ? `It allows ${m.san}, a skewer: the ${piece(a.type)} has to move and the ${piece(b.type)} behind it falls.` : null;
+    case "discovered": return `It allows ${m.san}, a discovered attack that wins ${materialWord(m.swing ?? 0)}.`;
+    case "material": return `After ${m.san}, ${side} wins ${materialWord(m.swing ?? 0)}.`;
+    default: return null;
+  }
+}
+
+/** For a good move: "wins the queen on h4 for free", "forks the king and the rook". */
+function whatItDoes(m: MotifInfo): string | null {
+  const [a, b] = m.targets ?? [];
+  switch (m.motif) {
+    case "mate":
+    case "backRank": return `leads to checkmate in ${m.mateIn}`;
+    case "hanging": return a ? `wins the ${piece(a.type)} on ${a.square} for free` : null;
+    case "fork": return a && b ? `forks the ${piece(a.type)} and the ${piece(b.type)}` : null;
+    case "pin": return a && b ? `pins the ${piece(a.type)} on ${a.square} to the ${piece(b.type)}` : null;
+    case "skewer": return a && b ? `skewers the ${piece(a.type)} and the ${piece(b.type)}` : null;
+    case "discovered": return `opens a discovered attack that wins ${materialWord(m.swing ?? 0)}`;
+    case "material": return `wins ${materialWord(m.swing ?? 0)}`;
+    default: return null;
+  }
+}
+
+function materialWord(points: number): string {
+  if (points >= 8) return "a queen's worth of material";
+  if (points >= 5) return "a rook's worth of material";
+  if (points >= 3) return "a piece";
+  if (points === 2) return "the exchange";
+  return "material";
+}
+
+/** No single tactic: say what the move did to the game, from the winning chances. */
+function swingSentence(r: MoveResult, opponent: string, replySan?: string): string {
+  const { winning, losing, equalLow } = REVIEW_SETTINGS.bands;
+  const reply = replySan ? ` The strongest reply is ${replySan}.` : "";
+  if (r.before >= winning && r.after <= losing) return `It turns a winning position into a losing one.${reply}`;
+  if (r.before >= winning && r.after < winning) return `It throws away a winning position.${reply}`;
+  if (r.before >= equalLow && r.after <= losing) return `It hands ${opponent} a clear advantage.${reply}`;
+  if (r.after <= losing) return `It makes a difficult position worse.${reply}`;
+  return `It gives ${opponent} an easier game.${reply}`;
 }
 
 export interface Alternative {

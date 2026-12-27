@@ -108,7 +108,11 @@ test("review in the background, then see patterns, practise, time trouble and th
   const file = await download;
   if (file) expect(file.suggestedFilename()).toMatch(/^chess254-week-.*\.png$/);
 
-  await page.goto("./");
+  // Back and Home in the top bar.
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(/#\/time$/);
+  await page.getByRole("button", { name: "Home" }).click();
+  await expect(page.getByRole("button", { name: "Back" })).toHaveCount(0);
   await expect(page.locator(".hero-name")).toHaveText("test_player"); // as chess.com spells it
   await expect(page.locator(".pattern-teaser")).toContainText("left a piece hanging");
 });
@@ -116,8 +120,7 @@ test("review in the background, then see patterns, practise, time trouble and th
 test("community says Coming soon while chess.com hides the club's members", async ({ page }) => {
   await connect(page);
   await page.goto("./#/community");
-  await expect(page.getByRole("heading", { name: "CHESS +254" })).toBeVisible();
-  await expect(page.getByTestId("coming-soon")).toContainText("Coming soon");
+  await expect(page.getByTestId("coming-soon")).toHaveText("CommunityComing soon");
   await expect(page.getByTestId("leaderboard")).toHaveCount(0);
   await page.goto("./");
   await expect(page.locator(".tile-soon")).toHaveText("Coming soon");
