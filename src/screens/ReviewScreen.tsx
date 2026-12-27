@@ -122,7 +122,10 @@ function GameHeader({ game, parsed }: { game: GameRecord; parsed: ParsedGame }) 
 }
 
 /** A line shown on the board. `whiteAt[i]` is White's chance after i moves of it, when known. */
-type Line = { title: string; steps: LineStep[]; index: number; startFen: string; whiteAt: (i: number) => number };
+type Line = { title: string; steps: LineStep[]; index: number; startFen: string; whiteAt: (i: number) => number; playing: boolean };
+
+/** Time between moves when a line plays itself. */
+const LINE_STEP_MS = 1200;
 
 function ReviewView({ game, parsed, review }: { game: GameRecord; parsed: ParsedGame; review: StoredReview }) {
   const [mode, setMode] = useState<"summary" | "moves">("summary");
@@ -152,7 +155,8 @@ function ReviewView({ game, parsed, review }: { game: GameRecord; parsed: Parsed
     setPly(t);
   }, [n, ply, parsed]);
 
-  const stepLine = useCallback((to: number) => {
+  // Stepping by hand stops the line playing itself.
+  const stepLine = useCallback((to: number, auto = false) => {
     setLine((l) => {
       if (!l) return l;
       const t = Math.max(0, Math.min(l.steps.length, to));
@@ -160,9 +164,17 @@ function ReviewView({ game, parsed, review }: { game: GameRecord; parsed: Parsed
         const s = l.steps[t - 1];
         playMove(s.idea?.includes("heckmate") ? "end" : s.san.includes("+") ? "check" : s.san.includes("x") ? "capture" : "move");
       }
-      return { ...l, index: t };
+      return { ...l, index: t, playing: auto && t < l.steps.length };
     });
   }, []);
+
+  // A line opens playing itself, so the viewer just watches what should have been played.
+  useEffect(() => {
+    if (!line?.playing) return;
+    const t = setTimeout(() => stepLine(line.index + 1, true), line.index === 0 ? 600 : LINE_STEP_MS);
+    return () => clearTimeout(t);
+  }, [line, stepLine]);
+  const toggleLinePlay = () => setLine((l) => l && ({ ...l, playing: !l.playing, index: !l.playing && l.index === l.steps.length ? 0 : l.index }));
 
   useEffect(() => {
     if (mode !== "moves") return;
@@ -209,19 +221,19 @@ function ReviewView({ game, parsed, review }: { game: GameRecord; parsed: Parsed
     // The engine's score for its line holds along the whole line.
     const v = winChance(before.lines[0].score);
     const white = before.fen.split(" ")[1] === "w" ? v : 1 - v;
-    setLine({ title: "Best line", steps: playLine(before.fen, before.lines[0].pv), index: 0, startFen: before.fen, whiteAt: (i) => (i === 0 ? whiteValues[ply - 1] : white) });
+    setLine({ title: "Best line", steps: playLine(before.fen, before.lines[0].pv), index: 0, startFen: before.fen, whiteAt: (i) => (i === 0 ? whiteValues[ply - 1] : white), playing: true });
   }
   function openAltLine(i: number) {
     const a = alts[i];
     if (!before || !a) return;
     const white = before.fen.split(" ")[1] === "w" ? a.value : 1 - a.value;
-    setLine({ title: `${a.steps[0].san} instead`, steps: a.steps, index: 0, startFen: before.fen, whiteAt: (k) => (k === 0 ? whiteValues[ply - 1] : white) });
+    setLine({ title: `${a.steps[0].san} instead`, steps: a.steps, index: 0, startFen: before.fen, whiteAt: (k) => (k === 0 ? whiteValues[ply - 1] : white), playing: true });
   }
   function openPlayedLine() {
     if (!before) return;
     const len = Math.max(4, before.lines[0]?.pv.length ?? 6);
     const steps = playLine(before.fen, parsed.plies.slice(ply - 1, ply - 1 + len).map((p) => p.uci));
-    setLine({ title: "What was played", steps, index: 0, startFen: before.fen, whiteAt: (i) => whiteValues[Math.min(n, ply - 1 + i)] });
+    setLine({ title: "What was played", steps, index: 0, startFen: before.fen, whiteAt: (i) => whiteValues[Math.min(n, ply - 1 + i)], playing: true });
   }
 
   if (mode === "summary") {
@@ -249,9 +261,15 @@ function ReviewView({ game, parsed, review }: { game: GameRecord; parsed: Parsed
             <div className="explain-head">
               <strong>{line.title}</strong>
               <span className="eval-chip">{evalText}</span>
+              <button className="icon line-play" onClick={toggleLinePlay}
+                aria-label={line.playing ? "Pause line" : line.index === line.steps.length ? "Replay line" : "Play line"}>
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" d={line.playing ? "M7 5h3.5v14H7zm6.5 0H17v14h-3.5z" : line.index === line.steps.length ? "M12 5a7 7 0 1 1-6.6 4.7l1.9.6A5 5 0 1 0 12 7v3L7.5 6 12 2z" : "M8 5v14l11-7z"} />
+                </svg>
+              </button>
             </div>
             <p className="line-idea" aria-live="polite">
-              {lineStep ? <><strong>{lineStep.san}</strong>{lineStep.idea ? `: ${lineStep.idea}.` : "."}</> : <span className="muted">Press Next to play the line move by move.</span>}
+              {lineStep ? <><strong>{lineStep.san}</strong>{lineStep.idea ? `: ${lineStep.idea}.` : "."}</> : <span className="muted">{line.playing ? "Watch the line…" : "Press Next to play the line move by move."}</span>}
             </p>
             <button className="link" onClick={() => setLine(null)}>Resume at move {Math.ceil(ply / 2)} →</button>
           </div>

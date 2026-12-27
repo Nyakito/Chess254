@@ -101,7 +101,10 @@ test("show the best line, then Resume returns to the same move", async ({ page }
   await expect(page.getByTestId("explanation")).toContainText("Qh4 is a blunder");
   await page.getByRole("button", { name: "Show best line" }).click();
   await expect(page.getByTestId("line-panel")).toBeVisible();
-  await page.getByRole("button", { name: "Next move" }).click();
+  // The line plays itself: moves appear without pressing anything.
+  await expect(page.locator(".strip-move.current")).toHaveCount(1, { timeout: 5000 });
+  await expect(page.locator(".line-idea strong")).toBeVisible({ timeout: 5000 });
+  await page.getByRole("button", { name: /Pause line|Replay line/ }).click();
   await page.getByRole("button", { name: "Resume", exact: true }).click();
   await expect(page.getByTestId("line-panel")).toHaveCount(0);
   await expect(page.locator(".move.current")).toContainText("Qh4");
