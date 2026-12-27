@@ -243,6 +243,14 @@ Show the average for each player, excluding book and forced moves.
 
 Unlimited puzzles, with a hint button and the full solution after each one.
 
+**As built (v0.4.0)**
+- `scripts/build-puzzles.py` keeps puzzles with Popularity ≥ 85, at least 300 plays, a rating deviation ≤ 100 and 2 to 12 moves. Each 100-point band from 500 to 2800 gets an equal share, and each band first gets an equal share of every theme the app offers. Rows are `[id, fen, moves, rating, theme indexes]`, with the theme names in `meta.json`.
+- Puzzle rating: Elo against the puzzle's Lichess rating, starting at 1500. K is 60 for the first 10 puzzles, 40 up to 20, then 20. A hint, a wrong move or "Show solution" counts as a miss. Each puzzle is rated once, on the first try; Redo and repeats don't change it. By-theme puzzles are rated too; Rush is not.
+- Puzzles come from my own rating band first, then neighbouring bands, skipping ones already tried.
+- Rush starts near 600 and gets harder with each puzzle. Best scores are kept for 3 and 5 minutes.
+- A wrong move goes where it was played, in red, then goes back by itself so I can try again. This applies to every puzzle in the app, including "From my games". Every puzzle except Rush has Redo.
+- On the web, puzzle files are cached as they are played. "Download puzzles for offline use" fills the same cache with all of them, after showing the size. The Android app includes them, so the button isn't shown there.
+
 ## 6. Weekly stats
 
 A report for each week, Monday to Sunday in the user's local time, using each game's `end_time`. Open on the current week, with arrows for earlier weeks. Show the change from the week before next to each main number. Add a filter for all games, bullet, blitz, rapid or daily.
@@ -369,7 +377,7 @@ Finish, test and show me each phase before starting the next.
    - **2a:** automatic chess.com sync and the game list, openings data (needed for the Book label and opening names), the basic labels (Forced, Book, Best, Miss and the loss table), badges, accuracy and the graph, with raw engine results stored.
    - **2b:** Brilliant, Great and Tricky, the re-check at five times the nodes, explanations and retry. Then compare 5 to 10 games with their chess.com reviews together with me, and tune the settings file.
 3. **Weekly stats.** Leave out puzzle and practice numbers until those features exist. Built in v0.3.0 together with mistake patterns, time trouble, the weekly card and Community. Phase 2b's Brilliant and Great are built; Tricky, the five-times re-check and Retry are still to do.
-4. **Puzzles:** the data script, rated and themed modes, and rush.
+4. **Puzzles:** the data script, rated and themed modes, and rush. Built in v0.4.0.
 5. **My mistakes:** puzzles from my games, with spaced repetition.
 6. **Openings:** browsing, learning lines and my openings.
 7. **Endgame and middlegame.**

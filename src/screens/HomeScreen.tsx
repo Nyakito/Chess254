@@ -9,6 +9,7 @@ import { collectSlips, findPatterns } from "../insights/patterns";
 import { weekReport, weekStart } from "../insights/weekly";
 import { outcome, timeAgo } from "../lib/format";
 import { navigate } from "../lib/router";
+import { PUZZLE_RATING_KEY, type PuzzleRating } from "../puzzles/rating";
 
 const BASE = import.meta.env.BASE_URL;
 const TC: Record<string, string> = { bullet: "Bullet", blitz: "Blitz", rapid: "Rapid", daily: "Daily" };
@@ -89,6 +90,8 @@ export function HomeScreen() {
         </button>
       )}
 
+      <PuzzleCard />
+
       <div className="tile-grid">
         <Tile icon="week" color="#5b8bb0" title="Weekly report" sub={week?.record.total ? `${week.record.total} games this week` : "Your week in numbers"} to="weekly" />
         <Tile icon="pattern" color="#9b6bc4" title="Mistake patterns" sub={data.reviewed.length ? `From ${data.reviewed.length} reviewed games` : "Forks, pins, free pieces"} to="patterns" />
@@ -99,6 +102,22 @@ export function HomeScreen() {
       </div>
 
     </section>
+  );
+}
+
+/** Lichess puzzles: my puzzle rating and one tap to play. */
+function PuzzleCard() {
+  const saved = useLiveQuery(() => db.kv.get(PUZZLE_RATING_KEY), []);
+  const r = saved?.value as PuzzleRating | undefined;
+  return (
+    <button className="menu-card puzzles-card" onClick={() => navigate("puzzles")}>
+      <span className="menu-icon" aria-hidden="true"><Icon name="puzzle" size={30} /></span>
+      <span className="menu-text">
+        <strong>Puzzles</strong>
+        <span className="muted small">{r?.games ? `Rating ${r.rating} · ${r.games} solved or tried` : "Rated, by theme, and Rush"}</span>
+      </span>
+      <span className="chev"><Icon name="arrow" /></span>
+    </button>
   );
 }
 
@@ -142,6 +161,7 @@ function Welcome({ hasGames }: { hasGames: boolean }) {
       </ul>
 
       <div className="tile-grid">
+        <Tile icon="puzzle" color="#e6912c" title="Puzzles" sub="Rated, by theme, Rush" to="puzzles" />
         <CommunityTile />
         <Tile icon="paste" color="#a88865" title={hasGames ? "My pasted games" : "Review a PGN"} sub={hasGames ? "Open them again" : "Works offline"} to={hasGames ? "games" : "paste"} />
       </div>

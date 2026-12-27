@@ -41,6 +41,13 @@ return {
         // The engine .wasm (~1.8 MiB) is close to Workbox's 2 MiB default; leave room for engine updates.
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         globPatterns: ["**/*.{js,css,html,png,ico,wasm,txt}"],
+        // Puzzle files are cached as they're played, and all at once by "Download puzzles for
+        // offline use", which fills the same cache. Served from it first, refreshed behind.
+        runtimeCaching: [{
+          urlPattern: /\/puzzles\/[\w-]+\.json$/,
+          handler: "StaleWhileRevalidate",
+          options: { cacheName: "chess254-puzzles" },
+        }],
       },
     }),
   ],

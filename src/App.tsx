@@ -17,6 +17,7 @@ import { PatternsScreen } from "./screens/PatternsScreen";
 import { PracticeScreen } from "./screens/PracticeScreen";
 import { TimeScreen } from "./screens/TimeScreen";
 import { WeeklyScreen } from "./screens/WeeklyScreen";
+import { PuzzleRunScreen, PuzzlesScreen, RushScreen } from "./screens/PuzzlesScreen";
 
 export function App() {
   const route = useRoute();
@@ -31,6 +32,12 @@ export function App() {
     case "review": screen = <ReviewScreen key={route.slice(1).join("/")} gameId={route[1] ?? ""} startPly={route[2] ? Number(route[2]) : undefined} />; break;
     case "patterns": screen = <PatternsScreen />; break;
     case "practice": screen = <PracticeScreen key={route[1]} which={route[1] ?? "all"} />; break;
+    case "puzzles":
+      screen = route[1] === "rated" ? <PuzzleRunScreen />
+        : route[1] === "theme" && route[2] ? <PuzzleRunScreen key={route[2]} theme={route[2]} />
+        : route[1] === "rush" ? <RushScreen key={route[2]} minutes={route[2] === "5" ? 5 : 3} />
+        : <PuzzlesScreen />;
+      break;
     case "time": screen = <TimeScreen />; break;
     case "weekly": screen = <WeeklyScreen />; break;
     case "community": screen = <CommunityScreen />; break;

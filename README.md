@@ -45,6 +45,7 @@ Then learn from all your games together:
 - **Weekly report.** Your week in numbers: results, rating change per time control, openings, opponents, brilliants and blunders, best and costliest moves.
 - **Share my week.** A picture of your week, sized for WhatsApp and Instagram status, with your best move on a small board.
 - **Community (coming soon).** The Chess +254 club on chess.com as a leaderboard, highest rated first, for rapid, blitz, bullet and daily. It switches on by itself once chess.com shares the club's member list.
+- **Puzzles.** About 50,000 popular puzzles from the Lichess puzzle database. **Rated** puzzles near your level with your own puzzle rating, puzzles **by theme** (forks, pins, mates in 1, 2 and 3, endgames and more), and **Rush**: as many as you can in 3 or 5 minutes, ending at three wrong. Your opponent's move plays itself, any checkmate counts, and a wrong move shows in red before going back. Hint, solution, Redo and the full solution after each one. Download them all for offline use in the browser; the Android app already has them.
 - **Review in the background.** Review your latest games one after another, pause, and carry on later.
 
 Practice only: there are no live games and no matchmaking.
@@ -91,6 +92,7 @@ Pushing to `main` runs the tests and deploys to GitHub Pages. Pushing a tag such
 - **Dedication:** this project is dedicated to the **Chess +254 WhatsApp group**.
 - **Engine:** [Stockfish](https://stockfishchess.org/) (GPL-3.0), compiled to WebAssembly by [stockfish.js](https://github.com/nmrugg/stockfish.js).
 - **Openings:** [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0).
+- **Puzzles:** the [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0). `scripts/build-puzzles.py` picks about 50,000 of them into `public/puzzles/`.
 - **Pieces:** the "cburnett" set by Colin M.L. Burnett, [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces), [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 - **Board and rules:** [react-chessboard](https://github.com/Clariity/react-chessboard) (MIT) and [chess.js](https://github.com/jhlywa/chess.js) (BSD-2).
 - **Built with** React, TypeScript, Vite, Dexie and Capacitor.

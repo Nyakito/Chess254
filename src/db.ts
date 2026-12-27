@@ -60,12 +60,26 @@ export interface Drill {
   failed: number;
 }
 
+/** My latest try at a Lichess puzzle. */
+export interface PuzzleAttempt {
+  id: string; // the Lichess puzzle id
+  t: number;
+  solved: boolean;
+  /** The puzzle's rating. */
+  rating: number;
+  mode: "rated" | "theme" | "rush";
+  theme?: string;
+  /** How much my puzzle rating moved, for rated tries. */
+  change?: number;
+}
+
 export class Chess254DB extends Dexie {
   games!: EntityTable<GameRecord, "id">;
   sync!: EntityTable<SyncState, "key">;
   kv!: EntityTable<KV, "key">;
   reviews!: EntityTable<import("./review/types").StoredReview, "gameId">;
   drills!: EntityTable<Drill, "id">;
+  puzzleLog!: EntityTable<PuzzleAttempt, "id">;
 
   constructor(name = "chess254") {
     super(name);
@@ -77,6 +91,7 @@ export class Chess254DB extends Dexie {
     });
     // Never edit an earlier version: installed apps upgrade from it.
     this.version(2).stores({ drills: "id, due" });
+    this.version(3).stores({ puzzleLog: "id, t" });
   }
 }
 

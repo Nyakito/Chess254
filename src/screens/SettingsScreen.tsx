@@ -64,7 +64,7 @@ export function SettingsScreen() {
       <div className="panel">
         <h3>Your rating</h3>
         <p className="muted small">Used when a game has no rating, for example some pasted PGNs.</p>
-        {rating !== undefined && <RatingInput saved={(rating?.value as number | undefined) ?? 1200} />}
+        <RatingInput saved={rating === undefined ? undefined : ((rating?.value as number | undefined) ?? 1200)} />
       </div>
 
       <div className="panel">
@@ -94,10 +94,13 @@ export function SettingsScreen() {
  * Free typing: the box can be cleared and any number typed. It's saved when it's a sensible
  * rating (100 to 3500), and an unfinished value goes back to the saved one on leaving the box.
  */
-function RatingInput({ saved }: { saved: number }) {
-  const [draft, setDraft] = useState(String(saved));
+function RatingInput({ saved }: { saved: number | undefined }) {
+  // null until I type: then what I type stays, whatever the saved value does meanwhile.
+  const [typed, setTyped] = useState<string | null>(null);
+  const draft = typed ?? (saved === undefined ? "" : String(saved));
+  const setDraft = setTyped;
   const n = Number(draft);
-  const valid = draft.trim() !== "" && Number.isInteger(n) && n >= 100 && n <= 3500;
+  const valid = saved === undefined && typed === null || draft.trim() !== "" && Number.isInteger(n) && n >= 100 && n <= 3500;
   return (
     <>
       <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={4} aria-label="Your rating"
@@ -108,7 +111,7 @@ function RatingInput({ saved }: { saved: number }) {
           const x = Number(v);
           if (v && x >= 100 && x <= 3500) void db.kv.put({ key: "rating", value: x });
         }}
-        onBlur={() => { if (!valid) setDraft(String(saved)); }} />
+        onBlur={() => { if (!valid) setDraft(null); }} />
       {!valid && <p className="muted small">Enter a rating from 100 to 3500.</p>}
     </>
   );
