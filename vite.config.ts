@@ -3,15 +3,21 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
+export default defineConfig(({ mode }) => {
 // GitHub Pages serves the app from /Chess254/. Using the same base in dev means a broken
 // path (engine, icons, puzzle files) shows up locally instead of only after deploying.
-const base = "/Chess254/";
+// The Android build (mode "android") is served by the app itself from the root, with no
+// service worker: its files are already on the phone.
+const android = mode === "android";
+const base = android ? "/" : "/Chess254/";
 
-export default defineConfig({
+return {
   base,
+  build: { outDir: android ? "dist-android" : "dist" },
   plugins: [
     react(),
     VitePWA({
+      disable: android,
       registerType: "autoUpdate",
       // Puzzle files are left out on purpose: they download only when the user asks.
       includeAssets: ["favicon.ico", "icons/*.png", "engine/*", "data/openings.json"],
@@ -42,4 +48,5 @@ export default defineConfig({
     environment: "node",
     include: ["tests/unit/**/*.test.ts"],
   },
+};
 });

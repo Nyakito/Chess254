@@ -1,0 +1,61 @@
+name: Android APK
+
+# Builds a signed APK for every version tag (v0.2.0, v0.3.0, ...) and attaches it to a
+# GitHub Release, so anyone can download and install it without a browser or the Play Store.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - run: npm test
+      - name: Build the web app into the Android project
+        run: npm run android:web
+      - name: Build and sign the APK
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          VERSION="${GITHUB_REF_NAME#v}"
+          [[ "$GITHUB_REF_TYPE" == tag ]] || VERSION="0.0.${GITHUB_RUN_NUMBER}-dev"
+          cd android
+          ./gradlew assembleRelease -PversionCode=${GITHUB_RUN_NUMBER} -PversionName="$VERSION"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Chess254.apk"
+          rm -f "$RUNNER_TEMP/release.jks"
+      - name: Check the APK is signed
+        run: $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/apksigner verify --print-certs Chess254.apk | head -3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chess254-apk
+          path: Chess254.apk
+      - name: Attach to the release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Chess254.apk
+          generate_release_notes: true
+          body: |
+            **Install on Android:** download `Chess254.apk` below, open it, and allow installing from your browser or file manager when Android asks. No Play Store or Chrome needed.
+
+            Or use it in any browser: https://nyakito.github.io/Chess254/

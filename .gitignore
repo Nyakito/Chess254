@@ -9,3 +9,4 @@ playwright-report/
 data-raw/
 *.tsbuildinfo
 public/data/openings.json
+dist-android/

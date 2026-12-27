@@ -1,5 +1,12 @@
-/** Keep the screen on while a long review runs, where the browser supports it. */
+import { KeepAwake } from "@capacitor-community/keep-awake";
+import { isNative } from "./native";
+
+/** Keep the screen on while a long review runs. Returns a function that lets it sleep again. */
 export async function keepAwake(): Promise<() => void> {
+  if (isNative()) {
+    await KeepAwake.keepAwake().catch(() => {});
+    return () => void KeepAwake.allowSleep().catch(() => {});
+  }
   try {
     const nav = navigator as Navigator & { wakeLock?: { request(type: "screen"): Promise<{ release(): Promise<void> }> } };
     if (!nav.wakeLock) return () => {};
