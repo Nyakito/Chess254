@@ -29,6 +29,8 @@ export interface GameRecord {
   owner: string;
   eco?: string;
   opening?: string;
+  /** Where the game left the openings book. Filled at sync, or later for older records. */
+  book?: import("./review/openings").BookExit;
   isNew: boolean;
   addedAt: number;
 }
@@ -73,6 +75,20 @@ export interface PuzzleAttempt {
   change?: number;
 }
 
+/** An opening line I'm learning, scheduled with spaced repetition (ts-fsrs). */
+export interface OpeningCard {
+  /** A course line ("italian:0") or a browsed one ("line:" + its SAN moves). */
+  id: string;
+  card: import("ts-fsrs").Card;
+  due: number;
+  /** The moves and side, so a browsed line can be drilled again without looking it up. */
+  moves: string;
+  side: Color;
+  name: string;
+  reps: number;
+  lapses: number;
+}
+
 export class Chess254DB extends Dexie {
   games!: EntityTable<GameRecord, "id">;
   sync!: EntityTable<SyncState, "key">;
@@ -80,6 +96,7 @@ export class Chess254DB extends Dexie {
   reviews!: EntityTable<import("./review/types").StoredReview, "gameId">;
   drills!: EntityTable<Drill, "id">;
   puzzleLog!: EntityTable<PuzzleAttempt, "id">;
+  openingCards!: EntityTable<OpeningCard, "id">;
 
   constructor(name = "chess254") {
     super(name);
@@ -92,6 +109,7 @@ export class Chess254DB extends Dexie {
     // Never edit an earlier version: installed apps upgrade from it.
     this.version(2).stores({ drills: "id, due" });
     this.version(3).stores({ puzzleLog: "id, t" });
+    this.version(4).stores({ openingCards: "id, due" });
   }
 }
 

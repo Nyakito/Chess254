@@ -9,4 +9,5 @@ playwright-report/
 data-raw/
 *.tsbuildinfo
 public/data/openings.json
+public/data/opening-lines.json
 dist-android/

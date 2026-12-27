@@ -93,6 +93,7 @@ export function HomeScreen() {
       <PuzzleCard />
 
       <div className="tile-grid">
+        <OpeningsTile />
         <Tile icon="week" color="#5b8bb0" title="Weekly report" sub={week?.record.total ? `${week.record.total} games this week` : "Your week in numbers"} to="weekly" />
         <Tile icon="pattern" color="#9b6bc4" title="Mistake patterns" sub={data.reviewed.length ? `From ${data.reviewed.length} reviewed games` : "Forks, pins, free pieces"} to="patterns" />
         <Tile icon="clock" color="#f7c631" title="Time trouble" sub="Mistakes by clock" to="time" />
@@ -119,6 +120,12 @@ function PuzzleCard() {
       <span className="chev"><Icon name="arrow" /></span>
     </button>
   );
+}
+
+/** Openings, with the number of lines due today. */
+function OpeningsTile() {
+  const due = useLiveQuery(() => db.openingCards.where("due").belowOrEqual(Date.now()).count(), []);
+  return <Tile icon="book" color="#5b8bb0" title="Openings" sub={due ? `${due} line${due === 1 ? "" : "s"} to repeat` : "Learn lines, see your own"} to="openings" />;
 }
 
 /** The Community tile says "Coming soon" while chess.com hides the club's members. */
@@ -162,6 +169,7 @@ function Welcome({ hasGames }: { hasGames: boolean }) {
 
       <div className="tile-grid">
         <Tile icon="puzzle" color="#e6912c" title="Puzzles" sub="Rated, by theme, Rush" to="puzzles" />
+        <OpeningsTile />
         <CommunityTile />
         <Tile icon="paste" color="#a88865" title={hasGames ? "My pasted games" : "Review a PGN"} sub={hasGames ? "Open them again" : "Works offline"} to={hasGames ? "games" : "paste"} />
       </div>

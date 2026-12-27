@@ -32,6 +32,24 @@ export function buildOpeningIndex(tsvs: string[]): OpeningIndex {
   return index;
 }
 
+/** A named line: [eco, name, SAN moves separated by spaces]. */
+export type OpeningLine = [eco: string, name: string, moves: string];
+
+/** Every named line, sorted by name then length, for browsing. Used at build time. */
+export function buildOpeningLines(tsvs: string[]): OpeningLine[] {
+  const out: OpeningLine[] = [];
+  for (const tsv of tsvs) {
+    for (const row of tsv.split("\n").slice(1)) {
+      const [eco, name, pgn] = row.split("\t");
+      if (!pgn) continue;
+      const c = new Chess();
+      c.loadPgn(pgn);
+      out.push([eco, name, c.history().join(" ")]);
+    }
+  }
+  return out.sort((a, b) => a[1].localeCompare(b[1]) || a[2].split(" ").length - b[2].split(" ").length || a[2].localeCompare(b[2]));
+}
+
 /**
  * Which plies are book: every move up to and including the last one whose resulting position
  * is in the index, as long as every earlier move was book too.
@@ -47,6 +65,30 @@ export function bookInfo(index: OpeningIndex, fensAfter: string[]): { bookPlies:
     if (v) opening = { eco: v[0], name: v[1] };
   }
   return { bookPlies, opening };
+}
+
+/** Where a game left book: the number of book plies, and the first move out of book with its position. */
+export interface BookExit {
+  plies: number;
+  /** The first move that left book, and the position before it. Missing if the game never left book. */
+  outSan?: string;
+  outFen?: string;
+}
+
+export function bookExit(index: OpeningIndex, plies: { san: string; fenBefore: string; fenAfter: string }[]): BookExit {
+  const { bookPlies } = bookInfo(index, plies.map((p) => p.fenAfter));
+  const out = plies[bookPlies];
+  return out ? { plies: bookPlies, outSan: out.san, outFen: out.fenBefore } : { plies: bookPlies };
+}
+
+/** The book moves from a position: legal moves that reach a position in the index. */
+export function bookMoves(index: OpeningIndex, fen: string): string[] {
+  try {
+    const c = new Chess(fen);
+    return c.moves({ verbose: true }).filter((m) => index[positionKey(m.after)] !== undefined).map((m) => m.san);
+  } catch {
+    return [];
+  }
 }
 
 /** The family is the part before the colon: "Sicilian Defense: Najdorf Variation" → "Sicilian Defense". */

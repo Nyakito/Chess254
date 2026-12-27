@@ -1,5 +1,5 @@
 import type { Chess254DB, GameRecord, SyncState, TimeClass } from "../db";
-import { bookInfo, type OpeningIndex } from "../review/openings";
+import { bookExit, bookInfo, type BookExit, type OpeningIndex } from "../review/openings";
 import { parseGame } from "../lib/pgn";
 import { fetchArchives, fetchMonth, monthOf, type ChessComGame, type Fetcher, type Sleeper } from "./chesscom";
 
@@ -95,13 +95,14 @@ export function toRecord(g: ChessComGame, username: string, openings: OpeningInd
   const me = username.toLowerCase();
   const userColor = g.white.username.toLowerCase() === me ? "w" : g.black.username.toLowerCase() === me ? "b" : null;
   if (!userColor) return null;
-  let eco: string | undefined, opening: string | undefined;
+  let eco: string | undefined, opening: string | undefined, book: BookExit | undefined;
   if (openings) {
     try {
       const parsed = parseGame(g.pgn);
       const info = bookInfo(openings, parsed.plies.map((p) => p.fenAfter));
       eco = info.opening?.eco;
       opening = info.opening?.name;
+      book = bookExit(openings, parsed.plies);
     } catch {
       // A PGN chess.js can't read is still listed; it just has no opening name.
     }
@@ -121,6 +122,7 @@ export function toRecord(g: ChessComGame, username: string, openings: OpeningInd
     owner: me,
     eco,
     opening,
+    book,
     isNew: markNew,
     addedAt: now,
   };

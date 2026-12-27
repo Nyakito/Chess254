@@ -18,6 +18,7 @@ import { PracticeScreen } from "./screens/PracticeScreen";
 import { TimeScreen } from "./screens/TimeScreen";
 import { WeeklyScreen } from "./screens/WeeklyScreen";
 import { PuzzleRunScreen, PuzzlesScreen, RushScreen } from "./screens/PuzzlesScreen";
+import { BrowseScreen, CourseScreen, LearnScreen, LineScreen, MyOpeningsScreen, OpeningsScreen, TrainScreen } from "./screens/OpeningsScreen";
 
 export function App() {
   const route = useRoute();
@@ -37,6 +38,15 @@ export function App() {
         : route[1] === "theme" && route[2] ? <PuzzleRunScreen key={route[2]} theme={route[2]} />
         : route[1] === "rush" ? <RushScreen key={route[2]} minutes={route[2] === "5" ? 5 : 3} />
         : <PuzzlesScreen />;
+      break;
+    case "openings":
+      screen = route[1] === "course" ? <CourseScreen key={route[2]} id={route[2] ?? ""} />
+        : route[1] === "learn" ? <LearnScreen key={route.slice(2).join("/")} which={route[2] ?? "due"} only={route[3] !== undefined ? Number(route[3]) : undefined} />
+        : route[1] === "browse" ? <BrowseScreen />
+        : route[1] === "line" ? <LineScreen key={route[2]} n={Number(route[2])} />
+        : route[1] === "train" ? <TrainScreen key={route.slice(2).join("/")} n={Number(route[2])} side={route[3] === "b" ? "b" : "w"} />
+        : route[1] === "mine" ? <MyOpeningsScreen />
+        : <OpeningsScreen />;
       break;
     case "time": screen = <TimeScreen />; break;
     case "weekly": screen = <WeeklyScreen />; break;

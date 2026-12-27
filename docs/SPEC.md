@@ -214,6 +214,13 @@ Show the average for each player, excluding book and forced moves.
   - Black: Caro-Kann, Sicilian Defense, French Defense, King's Indian Defense
 - **My openings:** which ones I play in my synced games, my score in each, and where I usually leave book.
 
+**As built (v0.5.0)**
+- `scripts/build-openings.ts` also writes `opening-lines.json` (every named line as SAN, about 50 KB compressed), cached offline.
+- Starter set: three lines per opening, in `src/openings/courses.ts`, with original idea text. A test checks that every position is in the book, the last named position has exactly the name given, and Stockfish rates no learner move as an inaccuracy or worse.
+- Learn: a new line plays itself once, then I play my side and the other side replies by itself. A wrong move shows in red and goes back, then the book move is shown with an arrow and I play it. The first full run is graded (no slips Good, one Hard, more Again) with `ts-fsrs` in its own table; Redo doesn't change the schedule. Lines due today are on the Openings screen and the home tile.
+- Browse: search by name, ECO code or first moves, step through any line, then learn it as White or Black.
+- My openings: grouped by my colour and opening family. For each game, sync stores how many plies were book and the first move out of book; older games get it the first time My openings opens. Shows W/D/L and score, the main variations, who left book first and around which move, and my most common move out of book (when it happened at least twice in the same position), with the book moves there and a link to that moment in the game.
+
 ## 3. Middlegame
 
 - **Themed practice** from the puzzle data's `middlegame` theme, combined with themes such as `kingsideAttack`, `sacrifice`, `defensiveMove` and `quietMove`.
@@ -379,7 +386,7 @@ Finish, test and show me each phase before starting the next.
 3. **Weekly stats.** Leave out puzzle and practice numbers until those features exist. Built in v0.3.0 together with mistake patterns, time trouble, the weekly card and Community. Phase 2b's Brilliant and Great are built; Tricky, the five-times re-check and Retry are still to do.
 4. **Puzzles:** the data script, rated and themed modes, and rush. Built in v0.4.0.
 5. **My mistakes:** puzzles from my games, with spaced repetition.
-6. **Openings:** browsing, learning lines and my openings.
+6. **Openings:** browsing, learning lines and my openings. Built in v0.5.0.
 7. **Endgame and middlegame.**
 8. **Progress, offline use, installing on my phone, and the share target.** Then publish it, as described below.
 

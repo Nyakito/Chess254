@@ -1,5 +1,5 @@
 import { db, type Color, type GameRecord } from "../db";
-import { bookInfo, loadOpenings } from "../review/openings";
+import { bookExit, bookInfo, loadOpenings } from "../review/openings";
 import type { ParsedGame } from "./pgn";
 
 /** A stable id for a pasted game, so pasting it twice opens the same review. */
@@ -48,6 +48,7 @@ export async function savePastedGame(pgn: string, game: ParsedGame, side: Color,
     owner: username?.toLowerCase() ?? "",
     eco: info?.eco,
     opening: info?.name,
+    book: openings ? bookExit(openings, game.plies) : undefined,
     isNew: false,
     addedAt: Date.now(),
   };

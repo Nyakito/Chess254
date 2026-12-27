@@ -20,7 +20,7 @@ return {
       disable: android,
       registerType: "autoUpdate",
       // Puzzle files are left out on purpose: they download only when the user asks.
-      includeAssets: ["favicon.ico", "icons/*.png", "engine/*", "data/openings.json"],
+      includeAssets: ["favicon.ico", "icons/*.png", "engine/*", "data/openings.json", "data/opening-lines.json"],
       manifest: {
         name: "Chess +254",
         short_name: "Chess +254",
