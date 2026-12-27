@@ -4,7 +4,10 @@ import { db } from "../db";
 import { timeAgo } from "../lib/format";
 import { navigate } from "../lib/router";
 import { isMuted, setMuted } from "../lib/sound";
-import { syncNow, useSyncStatus } from "../sync/useSync";
+import { syncNow, useSyncStatus, scheduler } from "../sync/useSync";
+import { backupFilename, BackupError, buildBackup, checkBackup, restoreBackup, summarize, type Backup } from "../lib/backup";
+import { saveFile } from "../lib/saveFile";
+import { reviewQueue } from "../review/queue";
 
 /** Remove a user's synced games and their reviews from this device. Pasted games stay. */
 async function removeUserData(owner: string) {
@@ -85,6 +88,8 @@ export function SettingsScreen() {
         </p>
       </div>
 
+      <BackupPanel />
+
       <button className="link" onClick={() => navigate("about")}>About Chess +254 →</button>
     </section>
   );
@@ -114,5 +119,85 @@ function RatingInput({ saved }: { saved: number | undefined }) {
         onBlur={() => { if (!valid) setDraft(null); }} />
       {!valid && <p className="muted small">Enter a rating from 100 to 3500.</p>}
     </>
+  );
+}
+
+/** Export everything to one file, or replace everything from one. */
+function BackupPanel() {
+  const [busy, setBusy] = useState<"export" | "import" | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<Backup | null>(null);
+
+  async function exportAll() {
+    setBusy("export"); setError(null); setNote(null);
+    try {
+      const b = await buildBackup(db);
+      const blob = new Blob([JSON.stringify(b)], { type: "application/json" });
+      const how = await saveFile(blob, backupFilename(), "My Chess +254 backup");
+      const s = summarize(b);
+      if (how !== "cancelled") setNote(`Saved ${s.games} game${s.games === 1 ? "" : "s"} and ${s.reviews} review${s.reviews === 1 ? "" : "s"}, ${(blob.size / 1e6).toFixed(1)} MB.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't make the backup.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function pick(f: File | undefined) {
+    if (!f) return;
+    setError(null); setNote(null);
+    try {
+      setPending(checkBackup(db, JSON.parse(await f.text())));
+    } catch (e) {
+      setError(e instanceof BackupError ? e.message : "That file couldn't be read as a backup.");
+    }
+  }
+
+  async function restore(b: Backup) {
+    setBusy("import");
+    try {
+      reviewQueue.pause();
+      while (scheduler.busy) await new Promise((r) => setTimeout(r, 200));
+      await restoreBackup(db, b);
+      // Start fresh, so nothing on screen still shows the old data.
+      location.hash = "#/";
+      location.reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't import the backup. Nothing was changed.");
+      setBusy(null);
+      setPending(null);
+    }
+  }
+
+  const s = pending && summarize(pending);
+  return (
+    <div className="panel" data-testid="backup">
+      <h3>Your data</h3>
+      <p className="muted small">Save everything (games, reviews, puzzle rating, lessons and openings) as one file, to keep it safe or move it to another phone.</p>
+      <div className="row">
+        <button className="primary" disabled={!!busy} onClick={() => void exportAll()}>{busy === "export" ? "Saving…" : "Export my data"}</button>
+        <label className={`button ${busy ? "disabled" : ""}`}>
+          Import a backup
+          <input type="file" accept=".json,application/json" hidden disabled={!!busy} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
+      </div>
+      {note && <p className="small" role="status">{note}</p>}
+      {error && <p className="error small" role="alert">{error}</p>}
+      {s && (
+        <div className="confirm" role="dialog" aria-label="Replace data">
+          <p>Replace everything on this device with this backup?</p>
+          <p className="muted small">
+            From {new Date(s.exportedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
+            {s.username ? `, ${s.username}` : ""}: {s.games} game{s.games === 1 ? "" : "s"}, {s.reviews} review{s.reviews === 1 ? "" : "s"}.
+            What's on this device now will be gone.
+          </p>
+          <div className="row">
+            <button className="danger" disabled={!!busy} onClick={() => void restore(pending!)}>{busy === "import" ? "Importing…" : "Replace my data"}</button>
+            <button className="link" onClick={() => setPending(null)}>Cancel</button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

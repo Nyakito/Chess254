@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { defaultPieces } from "react-chessboard";
 import { LABEL_META } from "../components/Badge";
-import { isNative } from "../lib/native";
+import { saveFile } from "../lib/saveFile";
 import type { WeekReport } from "./weekly";
 
 const W = 1080, H = 1920;
@@ -220,40 +220,7 @@ export async function renderWeekCard(r: WeekReport, username: string, userColor:
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn't draw the card."))), "image/png"));
 }
 
-/**
- * Share the picture: the Android share sheet in the app, the browser's share sheet where it can
- * share files, else a download.
- */
-export async function shareCard(blob: Blob, filename: string, text: string): Promise<"shared" | "downloaded" | "cancelled"> {
-  if (isNative()) {
-    const [{ Filesystem, Directory }, { Share }] = await Promise.all([import("@capacitor/filesystem"), import("@capacitor/share")]);
-    const data = await blobToBase64(blob);
-    const file = await Filesystem.writeFile({ path: filename, data, directory: Directory.Cache });
-    await Share.share({ title: "Chess +254", text, files: [file.uri] });
-    return "shared";
-  }
-  const file = new File([blob], filename, { type: "image/png" });
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], text });
-      return "shared";
-    } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") return "cancelled";
-    }
-  }
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-  return "downloaded";
-}
-
-function blobToBase64(b: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result).split(",")[1]);
-    r.onerror = reject;
-    r.readAsDataURL(b);
-  });
+/** Share the picture: the share sheet on a phone, else a download. */
+export function shareCard(blob: Blob, filename: string, text: string): Promise<"shared" | "downloaded" | "cancelled"> {
+  return saveFile(blob, filename, text);
 }
