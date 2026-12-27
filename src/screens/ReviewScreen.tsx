@@ -130,20 +130,24 @@ function ReviewView({ game, parsed, review }: { game: GameRecord; parsed: Parsed
   const sentence = move && result && before ? explainMove(move, result, before, after) : null;
 
   // Arrows: green for the best move, up to two other good moves in blue. Never more than three.
+  const alts = useMemo(
+    () => (before && result?.best ? alternatives(before, REVIEW_SETTINGS.loss.good, winChance, move?.uci) : []),
+    [before, result, move],
+  );
+
   const arrows: BoardArrow[] = useMemo(() => {
-    if (line || !before || !result || result.label === "book" || result.label === "forced") return [];
+    // Inside a line: one arrow for the line's next move, so it's clear what comes next.
+    if (line) {
+      const next = line.steps[line.index];
+      return next ? [{ from: next.from, to: next.to, color: ARROW_BEST }] : [];
+    }
+    if (!before || !result?.best || result.label === "book" || result.label === "forced") return [];
     const out: BoardArrow[] = [];
     const best = before.lines[0] ? playLine(before.fen, before.lines[0].pv.slice(0, 1))[0] : undefined;
-    if (best && result.best) out.push({ from: best.from, to: best.to, color: ARROW_BEST });
-    if (result.best) {
-      for (const alt of alternatives(before, REVIEW_SETTINGS.loss.good, winChance)) {
-        if (alt.from + alt.to !== move!.from + move!.to) out.push({ from: alt.from, to: alt.to, color: ARROW_ALT });
-      }
-    }
+    if (best) out.push({ from: best.from, to: best.to, color: ARROW_BEST });
+    for (const a of alts) out.push({ from: a.steps[0].from, to: a.steps[0].to, color: ARROW_ALT });
     return out.slice(0, 3);
-  }, [line, before, result, move]);
-
-  const altSteps = useMemo(() => (before && result?.best ? alternatives(before, REVIEW_SETTINGS.loss.good, winChance) : []), [before, result]);
+  }, [line, before, result, alts]);
 
   function openBestLine() {
     if (!before?.lines[0]) return;
@@ -151,6 +155,12 @@ function ReviewView({ game, parsed, review }: { game: GameRecord; parsed: Parsed
     const v = winChance(before.lines[0].score);
     const white = before.fen.split(" ")[1] === "w" ? v : 1 - v;
     setLine({ title: "Best line", steps: playLine(before.fen, before.lines[0].pv), index: 0, startFen: before.fen, whiteAt: (i) => (i === 0 ? whiteValues[ply - 1] : white) });
+  }
+  function openAltLine(i: number) {
+    const a = alts[i];
+    if (!before || !a) return;
+    const white = before.fen.split(" ")[1] === "w" ? a.value : 1 - a.value;
+    setLine({ title: `${a.steps[0].san} instead`, steps: a.steps, index: 0, startFen: before.fen, whiteAt: (k) => (k === 0 ? whiteValues[ply - 1] : white) });
   }
   function openPlayedLine() {
     if (!before) return;
@@ -201,10 +211,15 @@ function ReviewView({ game, parsed, review }: { game: GameRecord; parsed: Parsed
                   <SpeakButton text={sentence} />
                 </div>
                 <p>{sentence}</p>
-                {altSteps.length > 0 && result.best && (
+                {alts.length > 0 && (
                   <ul className="alts">
-                    {altSteps.map((a) => (
-                      <li key={a.san}><span className="dot" style={{ background: ARROW_ALT }} /> {a.san} was also good{a.idea ? `: ${a.idea.toLowerCase()}` : ""}.</li>
+                    {alts.map((a, i) => (
+                      <li key={a.steps[0].san}>
+                        <button className="alt-link" onClick={() => openAltLine(i)}>
+                          <span className="dot" style={{ background: ARROW_ALT }} />
+                          <span><strong>{a.steps[0].san}</strong> was also good{a.steps[0].idea ? `: ${a.steps[0].idea.toLowerCase()}` : ""}. <span className="see">See line →</span></span>
+                        </button>
+                      </li>
                     ))}
                   </ul>
                 )}

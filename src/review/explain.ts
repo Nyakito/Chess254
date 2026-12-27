@@ -93,17 +93,25 @@ export function explainMove(ply: PlyInfo, r: MoveResult, before: PositionAnalysi
   return text;
 }
 
+export interface Alternative {
+  /** The full engine line for this move. */
+  steps: LineStep[];
+  /** Winning chance for the side to move if this line is played. */
+  value: number;
+}
+
 /**
- * Other good moves to draw as arrows besides the best one: the engine's second choice, if it's
- * close enough to the best (no more than `maxLoss` worse). At most three arrows in all.
+ * Other good moves besides the best one: the engine's other lines that are no more than
+ * `maxLoss` worse than the best, leaving out the move actually played. At most two, so with
+ * the best move there are never more than three arrows.
  */
-export function alternatives(before: PositionAnalysis, maxLoss: number, win: (s: Score) => number): LineStep[] {
+export function alternatives(before: PositionAnalysis, maxLoss: number, win: (s: Score) => number, played?: string): Alternative[] {
   const [l1, ...rest] = before.lines;
   if (!l1) return [];
   const top = win(l1.score);
   return rest
-    .filter((l) => top - win(l.score) <= maxLoss)
+    .filter((l) => top - win(l.score) <= maxLoss && l.pv[0] !== played)
     .slice(0, 2)
-    .map((l) => playLine(before.fen, l.pv)[0])
-    .filter((s): s is LineStep => !!s);
+    .map((l) => ({ steps: playLine(before.fen, l.pv), value: win(l.score) }))
+    .filter((a) => a.steps.length > 0);
 }
