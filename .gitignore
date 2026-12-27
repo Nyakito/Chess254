@@ -8,3 +8,4 @@ playwright-report/
 # raw downloads used by scripts (never commit)
 data-raw/
 *.tsbuildinfo
+public/data/openings.json
