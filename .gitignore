@@ -1,0 +1,10 @@
+node_modules/
+dist/
+public/engine/
+test-results/
+playwright-report/
+*.local
+.vite/
+# raw downloads used by scripts (never commit)
+data-raw/
+*.tsbuildinfo
