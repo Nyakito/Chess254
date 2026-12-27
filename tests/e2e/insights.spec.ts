@@ -88,6 +88,14 @@ test("review in the background, then see patterns, practise, time trouble and th
   const sq = (s: string) => page.locator(`[data-square="${s}"]`);
   await sq("c6").click();
   await expect(page.locator(".sq-dot, .sq-ring").first()).toBeVisible();
+  // Each dot or ring sits inside its own square, as a circle (a styling bug once squashed them sideways).
+  for (const el of await page.locator(".sq-dot, .sq-ring").all()) {
+    const d = (await el.boundingBox())!, s2 = (await el.locator("xpath=ancestor::*[@data-square][1]").boundingBox())!;
+    expect(Math.abs(d.width - d.height)).toBeLessThan(2);
+    expect(d.x).toBeGreaterThanOrEqual(s2.x - 1);
+    expect(d.x + d.width).toBeLessThanOrEqual(s2.x + s2.width + 1);
+    expect(d.y + d.height / 2).toBeCloseTo(s2.y + s2.height / 2, 0);
+  }
   await sq("e5").click();
   await expect(page.locator(".puzzle-card.solved")).toContainText("Solved");
   await page.getByRole("button", { name: "Next puzzle" }).click();
