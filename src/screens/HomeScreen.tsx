@@ -1,6 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo } from "react";
 import { Icon } from "../components/Icon";
+import { COMMUNITY_KEY } from "../community/community";
 import { db } from "../db";
 import { useInsightsData } from "../insights/data";
 import { motifName } from "../insights/motifs";
@@ -92,7 +93,7 @@ export function HomeScreen() {
         <Tile icon="week" color="#5b8bb0" title="Weekly report" sub={week?.record.total ? `${week.record.total} games this week` : "Your week in numbers"} to="weekly" />
         <Tile icon="pattern" color="#9b6bc4" title="Mistake patterns" sub={data.reviewed.length ? `From ${data.reviewed.length} reviewed games` : "Forks, pins, free pieces"} to="patterns" />
         <Tile icon="clock" color="#f7c631" title="Time trouble" sub="Mistakes by clock" to="time" />
-        <Tile icon="community" color="#1baca6" title="Community" sub="Chess +254 leaderboard" to="community" />
+        <CommunityTile />
         <Tile icon="share" color="#81b64c" title="Share my week" sub="A card for WhatsApp" to="weekly" />
         <Tile icon="paste" color="#a88865" title="Review a PGN" sub="Paste or open a file" to="paste" />
       </div>
@@ -102,9 +103,17 @@ export function HomeScreen() {
   );
 }
 
-function Tile({ icon, color, title, sub, to }: { icon: string; color: string; title: string; sub: string; to: string }) {
+/** The Community tile says "Coming soon" while chess.com hides the club's members. */
+function CommunityTile() {
+  const saved = useLiveQuery(() => db.kv.get(COMMUNITY_KEY), []);
+  const hidden = (saved?.value as { hidden?: boolean } | undefined)?.hidden;
+  return <Tile icon="community" color="#1baca6" title="Community" sub={hidden ? "Club leaderboard" : "Chess +254 leaderboard"} to="community" soon={hidden} />;
+}
+
+function Tile({ icon, color, title, sub, to, soon }: { icon: string; color: string; title: string; sub: string; to: string; soon?: boolean }) {
   return (
     <button className="tile feature" style={{ ["--tile" as string]: color }} onClick={() => navigate(to)}>
+      {soon && <span className="soon-chip tile-soon">Coming soon</span>}
       <span className="tile-icon"><Icon name={icon} size={24} /></span>
       <strong>{title}</strong>
       <span className="muted small">{sub}</span>
@@ -134,7 +143,7 @@ function Welcome({ hasGames }: { hasGames: boolean }) {
       </ul>
 
       <div className="tile-grid">
-        <Tile icon="community" color="#1baca6" title="Community" sub="Chess +254 leaderboard" to="community" />
+        <CommunityTile />
         <Tile icon="paste" color="#a88865" title={hasGames ? "My pasted games" : "Review a PGN"} sub={hasGames ? "Open them again" : "Works offline"} to={hasGames ? "games" : "paste"} />
       </div>
       <p className="home-foot muted small">No account, no ads, no tracking. Only your username is sent, to chess.com.</p>

@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { community, DEFAULT_CLUB } from "../community/community";
+import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db";
 import { timeAgo } from "../lib/format";
@@ -70,8 +69,6 @@ export function SettingsScreen() {
           onChange={(e) => void db.kv.put({ key: "rating", value: Math.max(100, Math.min(3500, Number(e.target.value) || 1200)) })} />
       </div>
 
-      <ClubSetting />
-
       <div className="panel">
         <h3>Sound</h3>
         <label className="toggle">
@@ -95,21 +92,3 @@ export function SettingsScreen() {
   );
 }
 
-/** Which chess.com club the Community leaderboard lists. */
-function ClubSetting() {
-  const [value, setValue] = useState("");
-  const [saved, setSaved] = useState<string | null>(null);
-  useEffect(() => {
-    void community.clubSlug().then((s) => { setValue(s); setSaved(s); });
-  }, []);
-  return (
-    <div className="panel">
-      <h3>Community club</h3>
-      <p className="muted small">The chess.com club whose members appear in Community. Paste its link or name.</p>
-      <form className="row" onSubmit={(e) => { e.preventDefault(); void community.setClub(value).then(() => community.clubSlug()).then((s) => { setValue(s); setSaved(s); }); }}>
-        <input aria-label="chess.com club" value={value} onChange={(e) => setValue(e.target.value)} placeholder={DEFAULT_CLUB} autoCapitalize="none" spellCheck={false} />
-        <button disabled={!value.trim() || value.trim() === saved}>Save</button>
-      </form>
-    </div>
-  );
-}

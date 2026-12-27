@@ -20,7 +20,8 @@ function withClocks(moves: string, head: string): { pgn: string; plies: number }
   return { pgn: `${head}\n\n${body.join(" ")}`, plies: sans.length };
 }
 
-async function mock(page: Page) {
+async function mock(page: Page, opts: { clubHidden?: boolean } = {}) {
+  const clubHidden = opts.clubHidden ?? true;
   const d = new Date();
   const month = `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
   const game = (id: number, moves: string, result: string, mine: "white" | "black", myResult: string, oppResult: string) => {
@@ -43,11 +44,12 @@ async function mock(page: Page) {
         game(1, "1. e4 e5 2. Qh5 Nc6 3. Qxe5+ Nxe5 4. d4 Ng6 5. Nf3 Nf6", "0-1", "white", "resigned", "win"),
         game(2, "1. e4 e5 2. Bc4 Nf6 3. Bxf7+ Kxf7 4. Nf3 Nc6 5. d3 d5", "0-1", "white", "resigned", "win"),
       ] } });
-    // The default club refuses its member list, as chess.com really does for some clubs.
-    if (url.endsWith("/club/chess-254")) return route.fulfill({ json: { name: "CHESS +254", members_count: 150 } });
-    if (url.endsWith("/club/chess-254/members")) return route.fulfill({ status: 403, json: { code: 403 } });
-    if (url.endsWith("/club/test-club")) return route.fulfill({ json: { name: "Test Club", members_count: 3 } });
-    if (url.endsWith("/club/test-club/members")) return route.fulfill({ json: { weekly: [], monthly: [{ username: "Alpha_Fake" }], all_time: [{ username: "Bravo_Fake" }] } });
+    // chess.com refuses the club's member list today (403); the other case is a made-up list.
+    if (url.endsWith("/club/chess-254")) return route.fulfill({ json: { name: "CHESS +254", members_count: 3 } });
+    if (url.endsWith("/club/chess-254/members"))
+      return clubHidden
+        ? route.fulfill({ status: 403, json: { code: 403 } })
+        : route.fulfill({ json: { weekly: [], monthly: [{ username: "Alpha_Fake" }], all_time: [{ username: "Bravo_Fake" }, { username: "Test_Player" }] } });
     const stats = /\/player\/([^/]+)\/stats$/.exec(url);
     if (stats) {
       const rapid: Record<string, number> = { alpha_fake: 1800, bravo_fake: 1400, test_player: 1500, charlie_fake: 1650 };
@@ -57,8 +59,8 @@ async function mock(page: Page) {
   });
 }
 
-async function connect(page: Page) {
-  await mock(page);
+async function connect(page: Page, opts: { clubHidden?: boolean } = {}) {
+  await mock(page, opts);
   await page.goto("./");
   await expect(page.getByRole("heading", { name: "Chess +254" })).toBeVisible();
   await page.getByRole("button", { name: "Connect chess.com" }).click();
@@ -111,21 +113,23 @@ test("review in the background, then see patterns, practise, time trouble and th
   await expect(page.locator(".pattern-teaser")).toContainText("left a piece hanging");
 });
 
-test("community: a clear message when chess.com hides the club, then a club that works", async ({ page }) => {
+test("community says Coming soon while chess.com hides the club's members", async ({ page }) => {
   await connect(page);
   await page.goto("./#/community");
   await expect(page.getByRole("heading", { name: "CHESS +254" })).toBeVisible();
-  await expect(page.getByText(/isn't sharing the member list/)).toBeVisible();
-  await page.getByLabel("Add a player by chess.com username").fill("Charlie_Fake");
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.locator(".leaderboard .lb-name")).toHaveText(["charlie_fake", "test_playerYou"]);
+  await expect(page.getByTestId("coming-soon")).toContainText("Coming soon");
+  await expect(page.getByTestId("leaderboard")).toHaveCount(0);
+  await page.goto("./");
+  await expect(page.locator(".tile-soon")).toHaveText("Coming soon");
+});
 
-  await page.goto("./#/settings");
-  await page.getByLabel("chess.com club").fill("https://www.chess.com/club/test-club");
-  await page.getByRole("button", { name: "Save" }).click();
+test("community ranks the club's members once chess.com lists them", async ({ page }) => {
+  await connect(page, { clubHidden: false });
   await page.goto("./#/community");
-  await expect(page.getByRole("heading", { name: "Test Club" })).toBeVisible();
-  // Highest rated first, me marked, and players added by hand kept.
-  await expect(page.locator(".leaderboard .lb-name")).toHaveText(["alpha_fake", "charlie_fake", "test_playerYou", "bravo_fake"]);
-  await expect(page.locator(".you-rank")).toContainText("#3 of 4");
+  await expect(page.locator(".leaderboard .lb-name")).toHaveText(["alpha_fake", "test_playerYou", "bravo_fake"]);
+  await expect(page.locator(".you-rank")).toContainText("#2 of 3");
+  await page.getByRole("radio", { name: "Blitz" }).click();
+  await expect(page.locator(".leaderboard li")).toHaveCount(3);
+  await page.goto("./");
+  await expect(page.locator(".tile-soon")).toHaveCount(0);
 });

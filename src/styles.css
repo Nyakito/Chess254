@@ -509,3 +509,9 @@ button.big { position: relative; font-size: 1.1rem; padding: 14px 28px; border-r
 .pattern-teaser { justify-content: stretch; justify-items: start; }
 .chev { margin-left: auto; }
 .today-card, .slip, .pick { justify-content: stretch; }
+.soon-chip { display: inline-block; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #1d1c1a; background: #f7c631; padding: 3px 9px; border-radius: 99px; }
+.tile.feature { position: relative; }
+.tile-soon { position: absolute; top: 12px; right: 12px; }
+.coming-soon h3 { margin-top: 8px; }
+.coming-soon p { max-width: 46ch; }
+.coming-soon .button { margin-top: 8px; text-decoration: none; }

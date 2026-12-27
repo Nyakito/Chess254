@@ -21,7 +21,7 @@ A chess training app. Connect a chess.com username and finished games appear aut
 
 - A web app that installs on my Android phone and also works on my computer (a PWA).
 - **Test phone:** Redmi Note 14 on Android 16, using Chrome (install from Chrome, not the Xiaomi browser, so the share target and offline mode work). It's a mid-range phone, so tune the engine's node count on it and keep the UI light.
-- Runs in the browser with no server, login, ads or tracking. The only thing it sends out is usernames, to chess.com: mine, to fetch my public games, and, on the Community screen, the club's and the players I added, to fetch their public ratings.
+- Runs in the browser with no server, login, ads or tracking. The only thing it sends out is usernames, to chess.com: mine, to fetch my public games, and, on the Community screen, the club members', to fetch their public ratings.
 - Anyone can use it with their own chess.com username. Each person's data stays on their own device.
 - After the first load, everything works offline except syncing games. Puzzles work offline once downloaded.
 - Ask the browser to keep the data (`navigator.storage.persist()`) once a username is connected, so Android doesn't clear reviews when storage runs low. Show in Settings whether it was granted.
@@ -338,9 +338,10 @@ A "Share my week" button on the weekly report draws a 1080×1920 picture (a What
 
 ## Community
 
-A leaderboard of the Chess +254 players, highest rated first, with tabs for rapid, blitz, bullet and daily.
+A leaderboard of the **Chess +254 club on chess.com** (`chess.com/club/chess-254`), highest rated first, with tabs for rapid, blitz, bullet and daily.
 
-- There's no server, so "everyone using the app" can't be known. Use the members of a chess.com club (`/pub/club/{id}/members`), set in Settings, default `chess-254`. chess.com sometimes refuses to list a club's members (it answers 403 for `chess-254` today): say so plainly, and let me add players by username, saved on this device only.
+- There's no server, so "everyone using the app" can't be known. The club's members stand in for it: `/pub/club/chess-254/members`.
+- chess.com currently refuses to list this club's members (it answers 403). While it does, the screen and its home tile say **Coming soon**, with a link to the club, and the app checks again once a day. It switches on by itself when chess.com shares the list.
 - Ratings come from `/pub/player/{username}/stats` (`chess_rapid.last.rating` and so on), fetched one at a time, cached, and refreshed at most once a day, filling the list in as they arrive.
 - Mark my own row, show my rank, and link each name to its chess.com profile.
 

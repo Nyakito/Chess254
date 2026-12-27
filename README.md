@@ -44,7 +44,7 @@ Then learn from all your games together:
 - **Time trouble.** chess.com saves your clock after every move. See how many mistakes you make with under 30 seconds left, and the moves you spent too long on.
 - **Weekly report.** Your week in numbers: results, rating change per time control, openings, opponents, brilliants and blunders, best and costliest moves.
 - **Share my week.** A picture of your week, sized for WhatsApp and Instagram status, with your best move on a small board.
-- **Community.** The Chess +254 club on chess.com as a leaderboard, highest rated first, for rapid, blitz, bullet and daily. Add friends by username.
+- **Community (coming soon).** The Chess +254 club on chess.com as a leaderboard, highest rated first, for rapid, blitz, bullet and daily. It switches on by itself once chess.com shares the club's member list.
 - **Review in the background.** Review your latest games one after another, pause, and carry on later.
 
 Practice only: there are no live games and no matchmaking.
@@ -79,7 +79,7 @@ Pushing to `main` runs the tests and deploys to GitHub Pages. Pushing a tag such
 
 - **No server.** Nothing to host or pay for, and your data stays on your device. The cost: games sync only while the app is open, so games played while it was closed appear the next time you open it.
 - **Engine on the phone.** Reviews are private and work offline, but they use battery. That's why games are analysed only when you open them or press "Review", never on their own.
-- **A leaderboard without a server.** The app can't know who else uses it, so Community lists a chess.com club's members and fetches their public ratings one at a time. chess.com sometimes refuses to list a club's members; then you add players by username.
+- **A leaderboard without a server.** The app can't know who else uses it, so Community lists the Chess +254 club's members and fetches their public ratings one at a time. chess.com doesn't share that club's member list yet, so it shows "Coming soon" and checks again daily.
 - **Patterns from the board, not guesses.** A fork or pin is only named when the position proves it. Mistakes with no clear tactic are counted as positional slips and get no drill.
 - **Lite Stockfish.** The single-threaded lite build is about 2 MB and needs no special server headers. It's weaker than full Stockfish, but still far stronger than any human, which is plenty for labelling moves.
 - **Close to chess.com, not identical.** The loss table follows chess.com's public description of its move classification. The cut-offs for the special labels are our own starting values, being tuned against real games. The Lichess openings list has a few thousand named lines, so "Book" ends a little earlier than on chess.com.
