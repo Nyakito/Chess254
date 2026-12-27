@@ -90,7 +90,13 @@ While building, hide menu items and buttons whose feature doesn't exist yet. Not
 - **Then move by move:** board, evaluation bar, move list, and back/forward buttons (arrow keys on a computer).
 - **On each move:** colour the from and to squares with the label's colour, put its round badge on the corner of the destination square, and show the same badge in the move list.
 - Show one plain sentence, such as "Nf3 is a mistake. It leaves the bishop on c4 undefended." Only state things checked from the position or the engine line. If no reason can be verified, show just the label and the better move.
+- **Listen:** every explanation is text first, with a speaker button that reads it aloud using the device's own voice (Web Speech API, so it works offline and sends nothing). It's off until tapped, respects the mute button, and is hidden on browsers without speech.
 - Draw a green arrow for the best move, with a "Show line" button that plays out the engine's line.
+- **Lines in detail:** for a miss, blunder, mistake or inaccuracy (and on request for any move), show the complete line, not just one move:
+  - Step through the engine's line on the board, move by move, with each move written out and a short sentence for its idea where one can be checked (for example "wins the knight on f6" or "threatens mate on h7").
+  - Show the line I actually played next to it, so the difference is clear.
+  - Arrows: green for the best move, and up to two other good moves in a second colour, each with one line on its idea. No more than three arrows at once, so the board stays readable.
+  - A **Resume** button always returns to the exact point in the game where I left it.
 - **Retry:** on an inaccuracy, mistake, miss or blunder, let me try to find a better move.
 - Show progress while analysing, let me cancel, and save finished reviews so they open instantly.
 - **Store the raw engine results, not just the labels:** for every position, keep both MultiPV lines (score, mate, best move and PV), the node count and the engine version. Labels and accuracy are computed from those, tagged with the version of the settings file. When the settings change, re-label saved reviews from the stored results without running the engine again. Only a change of node count or engine needs a new analysis.
@@ -295,6 +301,7 @@ Used for "Play it out" only. Offer levels from beginner to full strength. Read t
 ## Look and feel
 
 - Dark theme with a green and cream board, large and clean, familiar to a chess.com user but clearly its own app with its own name.
+- **Polish matters:** every screen, menu and the pieces should look finished, not like a prototype: consistent spacing and type, icons instead of bare text where it helps, clear pressed and loading states, and smooth transitions. Use one original, clean piece set throughout.
 - Phone first: board at full width, controls within thumb reach. On a computer, put the panel beside the board.
 - Drag pieces or tap to move, show legal moves as dots, highlight the last move, and allow flipping the board.
 - Smooth piece movement and simple move sounds, with a mute button.
