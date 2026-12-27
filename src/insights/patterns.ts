@@ -3,7 +3,7 @@ import type { GameRecord } from "../db";
 import { winChance } from "../engine/score";
 import type { ParsedGame } from "../lib/pgn";
 import type { Label, StoredReview } from "../review/types";
-import { detectMotif, motifKey, motifName, type MotifInfo } from "./motifs";
+import { allowedPhrase, detectMotif, missedPhrase, motifKey, type MotifInfo } from "./motifs";
 
 export interface ReviewedGame {
   game: GameRecord;
@@ -103,12 +103,7 @@ export function findPatterns(slips: Slip[], recentCount = 20): PatternReport {
 
 /** "6 of your last 10 mistakes let your opponent play a knight fork." */
 export function headline(p: Pattern, of: number): string {
-  const n = p.slips.length;
-  const name = motifName(p.motif);
-  const article = /^[aeiou]/.test(name) ? "an" : "a";
-  return p.kind === "allowed"
-    ? `${n} of your last ${of} mistakes let your opponent play ${article} ${name}.`
-    : `${n} of your last ${of} mistakes were a missed ${name}.`;
+  return `${p.slips.length} of your last ${of} mistakes ${p.kind === "allowed" ? allowedPhrase(p.motif) : missedPhrase(p.motif)}.`;
 }
 
 /** True if `uci` solves the puzzle: the engine's move, an equally good one, or any checkmate. */

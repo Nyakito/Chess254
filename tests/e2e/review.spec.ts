@@ -33,7 +33,7 @@ async function mockChessCom(page: Page) {
 test("connect a username, see games, review one move by move", async ({ page }) => {
   await mockChessCom(page);
   await page.goto("./");
-  await page.getByRole("button", { name: /Review my games/ }).click();
+  await page.getByRole("button", { name: "Connect chess.com" }).click();
   await page.getByLabel("chess.com username").fill(ME);
   await page.getByRole("button", { name: "Find my profile" }).click();
   await expect(page.getByText("Is this you?")).toBeVisible();

@@ -173,3 +173,28 @@ export function motifName(m: MotifInfo, plural = false): string {
 export function motifKey(m: MotifInfo): string {
   return m.motif === "fork" ? `fork:${m.piece}` : m.motif;
 }
+
+/** "let your opponent play a knight fork", "left a piece hanging": what my move allowed. */
+export function allowedPhrase(m: MotifInfo): string {
+  switch (m.motif) {
+    case "mate": return "allowed checkmate";
+    case "backRank": return "allowed a back-rank mate";
+    case "fork": return `let your opponent play a ${motifName(m)}`;
+    case "pin": return "walked into a pin";
+    case "skewer": return "walked into a skewer";
+    case "discovered": return "allowed a discovered attack";
+    case "hanging": return "left a piece hanging";
+    case "material": return "let your opponent win material";
+    default: return "lost ground";
+  }
+}
+
+/** "missed a knight fork", "missed checkmate". */
+export function missedPhrase(m: MotifInfo): string {
+  if (m.motif === "mate") return "missed checkmate";
+  if (m.motif === "hanging") return "missed a free piece";
+  if (m.motif === "material") return "missed a way to win material";
+  if (m.motif === "other") return "missed a winning move";
+  const n = motifName(m);
+  return `missed ${/^[aeiou]/.test(n) ? "an" : "a"} ${n}`;
+}

@@ -31,14 +31,23 @@
 
 Connect your chess.com username and your finished games appear by themselves, ready to review. Tap one and you watch it play out on the board while Stockfish analyses it on your phone. Then go through it move by move:
 
-- **Every move labelled.** Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss, Blunder and Forced, each with its own badge on the board and in the move list.
+- **Every move labelled.** Brilliant, Great, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss, Blunder and Forced, each with its own badge on the board and in the move list.
 - **Plain explanations.** One or two sentences per move, such as *"d3 is a miss. Nxh4 would have taken the queen."*, with a 🔊 button to hear them read aloud. The app only states things it has checked on the board or in the engine's line.
 - **Full lines, not just one move.** Step through the best line, the line actually played, or another good move, and see what each move does. **Resume** takes you back to the exact point in the game.
 - **Arrows that stay readable.** Green for the best move, blue for another good one, never more than three at a time.
 - **Accuracy and an evaluation graph** for both players. Tap the graph to jump to a move.
 - **Works offline.** After the first load everything works without internet, except fetching new games. You can also paste any PGN or open a `.pgn` file.
 
-Practice only: there are no live games and no other players.
+Then learn from all your games together:
+
+- **Mistake patterns.** The app looks across your reviewed games and tells you things like *"6 of your last 20 mistakes let your opponent play a knight fork"*. Forks, pins, skewers, free pieces and mates are found by checking the board. Then it gives you puzzles made from those exact positions, brought back with spaced repetition until you get them right.
+- **Time trouble.** chess.com saves your clock after every move. See how many mistakes you make with under 30 seconds left, and the moves you spent too long on.
+- **Weekly report.** Your week in numbers: results, rating change per time control, openings, opponents, brilliants and blunders, best and costliest moves.
+- **Share my week.** A picture of your week, sized for WhatsApp and Instagram status, with your best move on a small board.
+- **Community.** The Chess +254 club on chess.com as a leaderboard, highest rated first, for rapid, blitz, bullet and daily. Add friends by username.
+- **Review in the background.** Review your latest games one after another, pause, and carry on later.
+
+Practice only: there are no live games and no matchmaking.
 
 ## Install
 
@@ -69,7 +78,9 @@ Pushing to `main` runs the tests and deploys to GitHub Pages. Pushing a tag such
 ## Tradeoffs
 
 - **No server.** Nothing to host or pay for, and your data stays on your device. The cost: games sync only while the app is open, so games played while it was closed appear the next time you open it.
-- **Engine on the phone.** Reviews are private and work offline, but they use battery. That's why games are analysed only when you open them, never automatically in the background.
+- **Engine on the phone.** Reviews are private and work offline, but they use battery. That's why games are analysed only when you open them or press "Review", never on their own.
+- **A leaderboard without a server.** The app can't know who else uses it, so Community lists a chess.com club's members and fetches their public ratings one at a time. chess.com sometimes refuses to list a club's members; then you add players by username.
+- **Patterns from the board, not guesses.** A fork or pin is only named when the position proves it. Mistakes with no clear tactic are counted as positional slips and get no drill.
 - **Lite Stockfish.** The single-threaded lite build is about 2 MB and needs no special server headers. It's weaker than full Stockfish, but still far stronger than any human, which is plenty for labelling moves.
 - **Close to chess.com, not identical.** The loss table follows chess.com's public description of its move classification. The cut-offs for the special labels are our own starting values, being tuned against real games. The Lichess openings list has a few thousand named lines, so "Book" ends a little earlier than on chess.com.
 - **Browser storage can be cleared.** The app asks the browser to keep its data, and an export option is planned.

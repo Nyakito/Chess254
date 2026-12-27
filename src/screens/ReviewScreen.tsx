@@ -16,14 +16,22 @@ import { bookInfo } from "../review/openings";
 import { alternatives, explainMove, playLine, type LineStep } from "../review/explain";
 import { REVIEW_SETTINGS } from "../review/settings";
 import type { StoredReview } from "../review/types";
+import { reviewQueue } from "../review/queue";
 import { useReview } from "../review/useReview";
 
 const ARROW_BEST = "rgba(129, 182, 76, 0.9)";
 const ARROW_ALT = "rgba(91, 139, 176, 0.85)";
 const SHOW_LINE_FOR = new Set(["inaccuracy", "mistake", "miss", "blunder"]);
 
-export function ReviewScreen({ gameId }: { gameId: string }) {
+export function ReviewScreen({ gameId, startPly }: { gameId: string; startPly?: number }) {
   const r = useReview(gameId);
+  // The background review queue waits while this screen uses the engine.
+  const analysing = r.kind === "analysing";
+  useEffect(() => {
+    if (!analysing) return;
+    reviewQueue.hold();
+    return () => reviewQueue.release();
+  }, [analysing]);
   if (r.kind === "loading") return <div className="center muted" aria-busy="true"><span className="spinner" /> Loading game…</div>;
   if (r.kind === "error")
     return (
@@ -43,7 +51,7 @@ export function ReviewScreen({ gameId }: { gameId: string }) {
       </section>
     );
   }
-  return <ReviewView game={r.game} parsed={r.parsed} review={r.review} />;
+  return <ReviewView game={r.game} parsed={r.parsed} review={r.review} startPly={startPly} />;
 }
 
 /**
@@ -127,9 +135,10 @@ type Line = { title: string; steps: LineStep[]; index: number; startFen: string;
 /** Time between moves when a line plays itself. */
 const LINE_STEP_MS = 1200;
 
-function ReviewView({ game, parsed, review }: { game: GameRecord; parsed: ParsedGame; review: StoredReview }) {
-  const [mode, setMode] = useState<"summary" | "moves">("summary");
-  const [ply, setPly] = useState(0);
+function ReviewView({ game, parsed, review, startPly }: { game: GameRecord; parsed: ParsedGame; review: StoredReview; startPly?: number }) {
+  const opensAt = startPly !== undefined && startPly >= 0 && startPly <= parsed.plies.length ? startPly : null;
+  const [mode, setMode] = useState<"summary" | "moves">(opensAt !== null ? "moves" : "summary");
+  const [ply, setPly] = useState(opensAt ?? 0);
   const [line, setLine] = useState<Line | null>(null);
   const [orientation, setOrientation] = useState<"white" | "black">(game.userColor === "b" ? "black" : "white");
   const n = parsed.plies.length;

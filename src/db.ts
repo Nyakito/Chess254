@@ -50,11 +50,22 @@ export interface KV {
   value: unknown;
 }
 
+/** A practice puzzle made from one of my slips, scheduled with spaced repetition (ts-fsrs). */
+export interface Drill {
+  id: string; // the slip id, gameId:ply
+  /** Serialised ts-fsrs card. */
+  card: import("ts-fsrs").Card;
+  due: number;
+  solved: number;
+  failed: number;
+}
+
 export class Chess254DB extends Dexie {
   games!: EntityTable<GameRecord, "id">;
   sync!: EntityTable<SyncState, "key">;
   kv!: EntityTable<KV, "key">;
   reviews!: EntityTable<import("./review/types").StoredReview, "gameId">;
+  drills!: EntityTable<Drill, "id">;
 
   constructor(name = "chess254") {
     super(name);
@@ -64,6 +75,8 @@ export class Chess254DB extends Dexie {
       kv: "key",
       reviews: "gameId",
     });
+    // Never edit an earlier version: installed apps upgrade from it.
+    this.version(2).stores({ drills: "id, due" });
   }
 }
 

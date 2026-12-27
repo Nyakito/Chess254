@@ -12,6 +12,11 @@ import { HomeScreen } from "./screens/HomeScreen";
 import { PasteScreen } from "./screens/PasteScreen";
 import { ReviewScreen } from "./screens/ReviewScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
+import { CommunityScreen } from "./screens/CommunityScreen";
+import { PatternsScreen } from "./screens/PatternsScreen";
+import { PracticeScreen } from "./screens/PracticeScreen";
+import { TimeScreen } from "./screens/TimeScreen";
+import { WeeklyScreen } from "./screens/WeeklyScreen";
 
 export function App() {
   const route = useRoute();
@@ -23,7 +28,12 @@ export function App() {
   switch (route[0]) {
     case "connect": screen = <ConnectScreen />; break;
     case "games": screen = <GamesScreen />; break;
-    case "review": screen = <ReviewScreen key={route[1]} gameId={route[1] ?? ""} />; break;
+    case "review": screen = <ReviewScreen key={route.slice(1).join("/")} gameId={route[1] ?? ""} startPly={route[2] ? Number(route[2]) : undefined} />; break;
+    case "patterns": screen = <PatternsScreen />; break;
+    case "practice": screen = <PracticeScreen key={route[1]} which={route[1] ?? "all"} />; break;
+    case "time": screen = <TimeScreen />; break;
+    case "weekly": screen = <WeeklyScreen />; break;
+    case "community": screen = <CommunityScreen />; break;
     case "paste": screen = <PasteScreen />; break;
     case "settings": screen = <SettingsScreen />; break;
     case "about": screen = <AboutScreen />; break;

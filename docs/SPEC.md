@@ -1,6 +1,6 @@
 # Chess +254
 
-A chess training app. Connect a chess.com username and finished games appear automatically, ready to review. Also practise openings, middlegames, endgames, tactics and puzzles. **Practice only: no live games, no matchmaking, no other players.**
+A chess training app. Connect a chess.com username and finished games appear automatically, ready to review. Also practise openings, middlegames, endgames, tactics and puzzles. **Practice only: no live games and no matchmaking.** The one place other players appear is the Community leaderboard, which shows public chess.com ratings.
 
 **Claude: this file is the full specification. Build the app from it, starting from an empty folder.** Work through the phases at the end in order, stop after each one so I can try it, and don't add features that aren't listed here. "I", "me" and "my" mean whoever is using the app.
 
@@ -21,7 +21,7 @@ A chess training app. Connect a chess.com username and finished games appear aut
 
 - A web app that installs on my Android phone and also works on my computer (a PWA).
 - **Test phone:** Redmi Note 14 on Android 16, using Chrome (install from Chrome, not the Xiaomi browser, so the share target and offline mode work). It's a mid-range phone, so tune the engine's node count on it and keep the UI light.
-- Runs in the browser with no server, login, ads or tracking. The only thing it sends out is the username, to chess.com, to fetch that player's public games.
+- Runs in the browser with no server, login, ads or tracking. The only thing it sends out is usernames, to chess.com: mine, to fetch my public games, and, on the Community screen, the club's and the players I added, to fetch their public ratings.
 - Anyone can use it with their own chess.com username. Each person's data stays on their own device.
 - After the first load, everything works offline except syncing games. Puzzles work offline once downloaded.
 - Ask the browser to keep the data (`navigator.storage.persist()`) once a username is connected, so Android doesn't clear reviews when storage runs low. Show in Settings whether it was granted.
@@ -308,6 +308,56 @@ Used for "Play it out" only. Offer levels from beginner to full strength. Read t
 - Drag pieces or tap to move, show legal moves as dots, highlight the last move, and allow flipping the board.
 - Smooth piece movement and simple move sounds, with a mute button.
 
+## Mistake patterns
+
+Look across all my reviewed games and say what keeps going wrong, for example "6 of your last 20 mistakes let your opponent play a knight fork". Then give me puzzles for exactly that.
+
+- For each of my mistakes and blunders, take the engine's best reply in the position after my move: that's what punished me ("allowed"). For each Miss, take the engine's best line in the position before my move: that's what I missed.
+- Name the idea by checking the board, never guessing. In this order: checkmate (back-rank mate when the mate is a rook or queen along the king's back rank), a free piece (a capture that wins at least a minor piece by exchange count), then, only if the line wins at least 2 points of material: fork (the moved piece attacks two targets worth taking, by piece), pin or skewer (a bishop, rook or queen lines up two pieces), discovered attack, or just "won material". Anything else is a positional slip and gets no drill.
+- The headline counts the most common idea among the last 20 slips, and only when it happens at least twice.
+- **Puzzles:** for an "allowed" slip, I play my opponent's winning reply from the position after my move, so I learn to see it. For a "missed" slip, I find the move I missed. Skip positions where the second-best move is within 0.10 of the best, unless the answer is mate. Accept the engine's move or any checkmate. Hint names the idea and rings the piece to move. After solving, the rest of the line plays itself.
+- Schedule every puzzle with `ts-fsrs`: a miss or "Show answer" comes back soon, a solve later. This is "My mistakes" from Phase 5, built early.
+
+## Time trouble
+
+chess.com PGNs have `[%clk h:mm:ss]` after every move. For reviewed bullet, blitz and rapid games with a clock on every move:
+
+- Time spent on a move = my clock before it − my clock after it + the increment. Each side starts on the base time from `TimeControl`.
+- Mistakes, misses and blunders as a share of my moves, by time left before the move: under 10 s, 10 to 30 s, 30 s to 1 min, over 1 min. Leave out book and forced moves.
+- A one-line verdict comparing under 30 s with the rest, only when each side has at least 10 moves.
+- My five longest thinks (at least 30 s and a tenth of the base time), with the move's label, linked to the review at that move.
+- The share of my thinking time in the opening (moves 1 to 12), middlegame and endgame (from move 31), and how many games I lost on time (all synced games, reviewed or not).
+- Daily games and PGNs without clocks aren't counted, and the screen says so.
+
+## Shareable weekly card
+
+A "Share my week" button on the weekly report draws a 1080×1920 picture (a WhatsApp or Instagram status) on a canvas: the Chess +254 badge, the week, my username, wins, draws and losses, rating change per time control, Brilliant and Great counts, accuracy, and the best move of the week on a small board with the cburnett pieces. With no Brilliant or Great that week, show the week's facts there instead. The footer carries the app's address so others can find it.
+
+- In the Android app, share it through the system share sheet (`@capacitor/share`, after writing it to the cache folder with `@capacitor/filesystem`). In Chrome, use the Web Share API with the file. Elsewhere, download it.
+- Never put a number on the card that isn't backed by reviewed games.
+
+## Community
+
+A leaderboard of the Chess +254 players, highest rated first, with tabs for rapid, blitz, bullet and daily.
+
+- There's no server, so "everyone using the app" can't be known. Use the members of a chess.com club (`/pub/club/{id}/members`), set in Settings, default `chess-254`. chess.com sometimes refuses to list a club's members (it answers 403 for `chess-254` today): say so plainly, and let me add players by username, saved on this device only.
+- Ratings come from `/pub/player/{username}/stats` (`chess_rapid.last.rating` and so on), fetched one at a time, cached, and refreshed at most once a day, filling the list in as they arrive.
+- Mark my own row, show my rank, and link each name to its chess.com profile.
+
+## Background reviews
+
+The weekly report, mistake patterns and time trouble need reviewed games. Each shows how complete its numbers are ("From 8 of 12 games") and a button that reviews the rest one by one, newest first, on the device. It can be paused, carries on later where it stopped, keeps the screen awake, and waits while a review screen is using the engine.
+
+## Next ideas
+
+Not built yet; in no particular order.
+
+- **Daily plan:** 10 minutes a day: 5 puzzles, 1 old mistake and 1 opening line.
+- **Guess the move:** play through famous games and try to find the master's move.
+- **Goals and badges:** "Reach 1200 rapid" or "7-day streak".
+- **Board vision trainer:** quick games for learning square names and seeing knight moves.
+- **Compare with a friend:** my weekly stats next to another username's.
+
 ## Phases
 
 Finish, test and show me each phase before starting the next.
@@ -316,7 +366,7 @@ Finish, test and show me each phase before starting the next.
 2. **Game review**, in two parts:
    - **2a:** automatic chess.com sync and the game list, openings data (needed for the Book label and opening names), the basic labels (Forced, Book, Best, Miss and the loss table), badges, accuracy and the graph, with raw engine results stored.
    - **2b:** Brilliant, Great and Tricky, the re-check at five times the nodes, explanations and retry. Then compare 5 to 10 games with their chess.com reviews together with me, and tune the settings file.
-3. **Weekly stats.** Leave out puzzle and practice numbers until those features exist.
+3. **Weekly stats.** Leave out puzzle and practice numbers until those features exist. Built in v0.3.0 together with mistake patterns, time trouble, the weekly card and Community. Phase 2b's Brilliant and Great are built; Tricky, the five-times re-check and Retry are still to do.
 4. **Puzzles:** the data script, rated and themed modes, and rush.
 5. **My mistakes:** puzzles from my games, with spaced repetition.
 6. **Openings:** browsing, learning lines and my openings.
