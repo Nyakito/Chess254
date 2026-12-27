@@ -56,6 +56,9 @@ test("rated puzzle: the first move plays itself, replies play themselves, rating
 
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByTestId("puzzle-rating")).toHaveText("1530");
+  // A puzzle counts for the daily streak.
+  await page.goto("./#/progress");
+  await expect(page.getByTestId("streak")).toContainText("1 day");
 });
 
 test("theme puzzle as Black: board flipped, and a different checkmate counts", async ({ page }) => {

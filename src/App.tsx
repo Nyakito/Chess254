@@ -51,7 +51,7 @@ export function App() {
         : <OpeningsScreen />;
       break;
     case "endgame":
-      screen = route[1] === "lesson" ? <EndgameLessonScreen key={route.slice(2).join("/")} id={route[2] ?? ""} task={Number(route[3] ?? 0) || 0} />
+      screen = route[1] === "lesson" ? <EndgameLessonScreen key={route.slice(2).join("/")} id={route[2] ?? ""} task={route[3] !== undefined ? Number(route[3]) || 0 : undefined} />
         : <EndgameScreen />;
       break;
     case "middlegame":

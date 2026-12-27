@@ -53,6 +53,9 @@ test("learn a line as Black: the board is flipped and White's moves play themsel
   await expect(page.getByTestId("line-trainer")).toContainText("Your move as Black");
   await move(page, "c8", "f5");
   await expect(page.getByTestId("line-result")).toHaveText("All 3 moves right. It comes back in a few days.");
+  // A learned line counts for the daily streak.
+  await page.goto("./#/progress");
+  await expect(page.getByTestId("streak")).toContainText("1 day");
 });
 
 test("browse and search, step through a line, and learn it", async ({ page }) => {

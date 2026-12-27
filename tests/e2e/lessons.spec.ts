@@ -40,6 +40,9 @@ test("a lesson with two positions shows both, and the second plays from Black's 
   await move(page, "e8", "e7");
   await expect(board(page)).toHaveAttribute("data-fen", / b /, { timeout: 15_000 });
   await expect(play(page)).toHaveAttribute("data-state", "playing");
+  // Back to the first position: straight onto its board, not the lesson text.
+  await page.getByRole("button", { name: "Position 1" }).click();
+  await expect(play(page)).toContainText("White to move. Reach a key square");
 });
 
 test("middlegame: a lesson, then play it out against a chosen level", async ({ page }) => {

@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Chess, type Square } from "chess.js";
 import { Chessboard } from "react-chessboard";
 import type { Label } from "../review/types";
@@ -36,6 +36,37 @@ export const WRONG_MS = 700;
 /** A tap that moves the finger less than this is a tap, not a drag: on phones fingers wobble. */
 const DRAG_DISTANCE = 8;
 
+const PIECE_NAME: Record<string, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
+
+/**
+ * react-chessboard draws each piece as a role="button" with no name, so a screen reader can only
+ * say "button". Name each one ("White knight on f3") from the position, again whenever the
+ * board redraws.
+ */
+function useNamedPieces(fen: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let board: ReturnType<Chess["board"]> | null = null;
+    try { board = new Chess(fen).board(); } catch { return; }
+    const name = () => {
+      for (const p of el.querySelectorAll<HTMLElement>('[role="button"]')) {
+        const sq = p.closest<HTMLElement>("[data-square]")?.dataset.square;
+        if (!sq) continue;
+        const piece = board![8 - Number(sq[1])][sq.charCodeAt(0) - 97];
+        const label = piece ? `${piece.color === "w" ? "White" : "Black"} ${PIECE_NAME[piece.type]} on ${sq}` : null;
+        if (label && p.getAttribute("aria-label") !== label) p.setAttribute("aria-label", label);
+      }
+    };
+    name();
+    const mo = new MutationObserver(name);
+    mo.observe(el, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, [fen]);
+  return ref;
+}
+
 /** Hex colour with alpha, for tinting squares in a label's colour. */
 function tint(hex: string, alpha: number) {
   const n = parseInt(hex.slice(1), 16);
@@ -54,6 +85,7 @@ export const GameBoard = memo(function GameBoard({ id, fen: fenProp, orientation
   }, [wrong]);
   useEffect(() => setWrong(null), [fenProp]);
   const fen = wrong?.fen ?? fenProp;
+  const boardRef = useNamedPieces(fen);
   const onMove = wrong ? undefined : onMoveProp;
   const lastMove = wrong ? null : lastProp;
   const legal = useMemo(() => {
@@ -95,7 +127,7 @@ export const GameBoard = memo(function GameBoard({ id, fen: fenProp, orientation
   const label = lastMove?.label;
 
   return (
-    <div className={`board${wrong ? " wrong-move" : ""}`} data-testid="board" data-fen={fen}>
+    <div ref={boardRef} className={`board${wrong ? " wrong-move" : ""}`} data-testid="board" data-fen={fen}>
       <Chessboard
         options={{
           id,

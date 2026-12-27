@@ -19,7 +19,7 @@ export async function seenPuzzles(): Promise<Set<string>> {
  * (shown again when every nearby one is done) is not rated twice.
  */
 export async function recordAttempt(a: Omit<PuzzleAttempt, "change">): Promise<number | undefined> {
-  return db.transaction("rw", db.kv, db.puzzleLog, async () => {
+  const change = await db.transaction("rw", db.kv, db.puzzleLog, async () => {
     const before = await db.puzzleLog.get(a.id);
     let change: number | undefined;
     if (a.mode !== "rush" && !before) {
@@ -29,9 +29,11 @@ export async function recordAttempt(a: Omit<PuzzleAttempt, "change">): Promise<n
       change = out.change;
     }
     await db.puzzleLog.put({ ...a, change });
-    void noteActivity(a.t);
     return change;
   });
+  // After the transaction, so the streak's write isn't tied to it.
+  void noteActivity(a.t);
+  return change;
 }
 
 /** Save a Rush score; true when it beats the best for that length. */

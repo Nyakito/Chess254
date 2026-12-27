@@ -91,12 +91,13 @@ export function EndgameScreen() {
 }
 
 /** One endgame lesson: the text, then each position played out against full-strength Stockfish. */
-export function EndgameLessonScreen({ id, task: taskProp }: { id: string; task: number }) {
+/** Without a task in the route it opens on the lesson text; with one, straight on the board. */
+export function EndgameLessonScreen({ id, task: taskProp }: { id: string; task?: number }) {
   const lesson = ENDGAME_LESSONS.find((l) => l.id === id);
   const passed = usePassed();
-  const [playing, setPlaying] = useState(taskProp > 0);
+  const [playing, setPlaying] = useState(taskProp !== undefined);
   if (!lesson) return <p className="panel narrow">That lesson doesn't exist.</p>;
-  const ti = Math.min(taskProp, lesson.tasks.length - 1);
+  const ti = Math.min(taskProp ?? 0, lesson.tasks.length - 1);
   const task = lesson.tasks[ti];
   const li = ENDGAME_LESSONS.indexOf(lesson);
   const nextLesson = ENDGAME_LESSONS[li + 1];

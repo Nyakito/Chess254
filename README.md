@@ -51,7 +51,7 @@ Then learn from all your games together:
 - **Middlegame.** Seven short lessons in real positions from well-known openings: weak squares, outposts, open files, the isolated queen's pawn, bad pieces, king safety and when to trade. Squares and plans are marked on the board. Then **play it out** from that position as White or Black against Stockfish, from Beginner to full strength. Plus middlegame puzzles by theme.
 - **Progress.** A daily streak, your puzzle rating and your game accuracy over time, and your three weakest puzzle themes, each with a "Practise this" button. A theme counts as weak when you solve fewer of its puzzles than your rating predicts.
 - **Back up your data.** Export everything (games, reviews, ratings, lessons, openings) as one file, and import it on another phone.
-- **Share a game to the app.** Share a PGN or a `.pgn` file from the chess.com app, WhatsApp or a file manager, and it opens in review.
+- **Share a game to the app.** Share PGN text to the installed app and it opens in review. The Android app also takes `.pgn` files, from a file manager or a chat. A link to a game you've already synced opens that game.
 - **Review in the background.** Review your latest games one after another, pause, and carry on later.
 
 Practice only: there are no live games and no matchmaking.
