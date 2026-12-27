@@ -88,12 +88,14 @@ function LiveAnalysis({ r }: { r: Extract<ReturnType<typeof useReview>, { kind: 
         </div>
       </div>
       <div className="review-board">
+        <BoardPlayer game={game} side={orientation === "white" ? "b" : "w"} />
         <div className="board-wrap">
           <EvalBar ev={bar} orientation={orientation} />
           <GameBoard id="live" fen={fen} orientation={orientation}
             lastMove={ply ? { from: ply.from, to: ply.to, label } : null}
             arrows={thinking ? [{ from: thinking.from, to: thinking.to, color: "rgba(129, 182, 76, 0.55)" }] : []} />
         </div>
+        <BoardPlayer game={game} side={orientation === "white" ? "w" : "b"} />
       </div>
       <MoveStrip
         items={parsed.plies.map((p, i) => ({ key: p.ply, san: p.san, color: p.color, label: moves[i]?.label, no: Number(p.fenBefore.split(" ")[5]) }))}
@@ -285,10 +287,12 @@ function ReviewView({ game, parsed, review }: { game: GameRecord; parsed: Parsed
 
       {/* 2. The board, as wide as the screen. */}
       <div className="review-board">
+        <BoardPlayer game={game} side={orientation === "white" ? "b" : "w"} accuracy={review.accuracy[orientation === "white" ? "b" : "w"]} />
         <div className="board-wrap">
           <EvalBar ev={bar} orientation={orientation} />
           <GameBoard id="review" fen={fen} orientation={orientation} lastMove={lastMove} arrows={arrows} />
         </div>
+        <BoardPlayer game={game} side={orientation === "white" ? "w" : "b"} accuracy={review.accuracy[orientation === "white" ? "w" : "b"]} />
       </div>
 
       {/* 3. Moves run sideways under the board; inside a line, the line's moves. */}
@@ -335,6 +339,21 @@ function ReviewView({ game, parsed, review }: { game: GameRecord; parsed: Parsed
         </button>
       </div>
       <button className="link back-summary" onClick={() => setMode("summary")}>← Summary</button>
+    </div>
+  );
+}
+
+/** Name, rating and accuracy above and below the board (wide screens). */
+function BoardPlayer({ game, side, accuracy }: { game: GameRecord; side: "w" | "b"; accuracy?: number | null }) {
+  const p = side === "w" ? game.white : game.black;
+  const you = game.userColor === side;
+  return (
+    <div className="board-player">
+      <span className={`player-avatar ${side === "w" ? "white" : "black"}`} aria-hidden="true">{p.username[0]?.toUpperCase()}</span>
+      <span className="name">{p.username}</span>
+      {p.rating ? <span className="muted">({p.rating})</span> : null}
+      {you && <span className="you-chip">You</span>}
+      {accuracy != null && <span className="acc-chip" title="Accuracy">{accuracy.toFixed(1)}</span>}
     </div>
   );
 }
@@ -404,10 +423,9 @@ function Summary({ game, parsed, review, whiteValues, onStart }: {
           </tbody>
         </table>
         <button className="primary wide" onClick={() => onStart(1)}>Start review</button>
-        <p className="muted small center-text">
-          Labels are close to chess.com's but not identical.
-          {review.durationMs ? ` Analysed on this device in ${Math.round(review.durationMs / 1000)} s (${review.nodes.toLocaleString()} nodes per move).` : ""}
-        </p>
+        {review.durationMs ? (
+          <p className="muted small center-text">Analysed on this device in {Math.round(review.durationMs / 1000)} s ({review.nodes.toLocaleString()} nodes per move).</p>
+        ) : null}
       </div>
     </section>
   );

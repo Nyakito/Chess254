@@ -139,6 +139,20 @@ textarea { width: 100%; background: #1a1917; border: 1px solid var(--line); bord
 .game-opening, .game-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reviewed { color: var(--accent-hi); font-weight: 800; }
 .empty { text-align: center; }
+.filters { display: grid; gap: 8px; margin-bottom: 8px; }
+.chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { min-height: 38px; padding: 6px 14px; border-radius: 99px; background: var(--panel); box-shadow: none; white-space: nowrap; font-size: 0.92rem; color: var(--muted); border: 1px solid var(--line); flex: none; }
+.chip:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
+.chip.on { background: var(--text); color: #1d1c1a; border-color: var(--text); }
+.chip.result-win.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip.result-loss.on { background: #d6453a; border-color: #d6453a; color: #fff; }
+.chip.result-draw.on { background: #8a8784; border-color: #8a8784; color: #fff; }
+.filter-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 44px; }
+.clear { margin-left: 8px; padding: 0; min-height: 0; color: var(--accent-hi); }
+.month-group + .month-group { margin-top: 14px; }
+.month-head { margin: 10px 2px 8px; font-size: 0.95rem; color: var(--text); }
 .limits { margin-top: 16px; color: var(--muted); }
 .limits summary { cursor: pointer; padding: 8px 0; }
 
@@ -299,16 +313,28 @@ textarea { width: 100%; background: #1a1917; border: 1px solid var(--line); bord
 .review-actions .next { font-size: 1.3rem; font-weight: 800; min-height: 58px; border-radius: 12px; }
 
 /* Wide screens: board on the left; explanation, move list and actions beside it. */
+.board-player { display: none; align-items: center; gap: 8px; padding: 6px 2px; font-weight: 600; min-width: 0; }
+.board-player .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-avatar { width: 30px; height: 30px; border-radius: 6px; display: grid; place-items: center; font-weight: 800; flex: none; }
+.player-avatar.white { background: #f4f2ee; color: #2b2926; }
+.player-avatar.black { background: #111; color: #f4f2ee; border: 1px solid #555; }
+.you-chip { background: rgba(129, 182, 76, 0.2); color: var(--accent-hi); border-radius: 6px; padding: 0 7px; font-size: 0.8rem; }
+
 @media (min-width: 900px) {
+  .app:has(.review) { max-width: 1480px; }
+  .board-player { display: flex; }
   .review {
-    grid-template-columns: minmax(0, min(76vh, 700px)) minmax(320px, 1fr);
+    max-width: none;
+    /* As big as the window allows: its height minus the header and the two name rows. */
+    grid-template-columns: minmax(0, min(calc(100vh - 170px), 920px)) minmax(340px, 460px);
+    justify-content: center;
     grid-template-rows: auto auto auto 1fr auto;
     grid-template-areas: "board back" "board top" "board strip" "board list" "board actions";
     align-items: start; column-gap: 16px;
   }
-  .review-board { position: sticky; top: 64px; }
+  .review-board { position: sticky; top: 56px; }
   .review-list { display: block; min-height: 0; }
-  .review-list .movelist { max-height: calc(76vh - 330px); min-height: 120px; }
+  .review-list .movelist { max-height: calc(100vh - 470px); min-height: 160px; }
 }
 
 /* Settings and About */

@@ -18,11 +18,6 @@ export function AboutScreen() {
         <p>Built by <a href="https://www.chess.com/member/L0ndon-Player" target="_blank" rel="noopener noreferrer"><strong>L0ndon-Player</strong></a> on chess.com.</p>
       </div>
       <div className="panel">
-        <h3>How it works</h3>
-        <p>There is no server, login, ads or tracking. The only thing sent anywhere is your username, to chess.com, to fetch your public games. Everything else stays on this device.</p>
-        <p>Move labels are close to chess.com's but not identical: the thresholds for Brilliant, Great and Tricky are our own starting values. Book moves come from the Lichess openings list, which has a few thousand named lines, so "Book" ends earlier than on chess.com.</p>
-      </div>
-      <div className="panel">
         <h3>Credits and licences</h3>
         <ul className="credits">
           <li>Chess +254 is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GNU GPL v3</a>. <a href="https://github.com/Nyakito/Chess254">Source code</a>.</li>

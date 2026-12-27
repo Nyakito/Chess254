@@ -151,7 +151,7 @@ Also use:
 Take the **first rule that matches**:
 
 1. **Forced:** only one legal move.
-2. **Book:** the position is in the openings data, and every earlier move was book too. The Lichess list has only a few thousand named lines, so Book will stop earlier than on chess.com. Say this on the About page.
+2. **Book:** the position is in the openings data, and every earlier move was book too. The Lichess list has only a few thousand named lines, so Book will stop earlier than on chess.com. The README says so.
 3. **Brilliant (!!):** all of these must be true:
    - **Best or nearly best:** `loss` is at most 0.02.
    - **A real piece sacrifice:** the opponent can legally win material by taking. Check this with a capture-exchange count, not just "is it attacked". Giving up only pawns doesn't count.
@@ -188,7 +188,7 @@ Take the **first rule that matches**:
 
 Before showing a **Brilliant**, **Great** or **Tricky**, search that position again with five times the nodes and keep the label only if it still holds. These should be rare.
 
-The loss table and special labels follow chess.com's public description of its Classification V2. The exact numbers in rules 3 to 6 are **starting values, not chess.com's own**, because it doesn't use simple fixed cutoffs for them. Keep every number in one settings file so it's easy to tune. **Results will be close to chess.com but not identical**. Say this on the About page.
+The loss table and special labels follow chess.com's public description of its Classification V2. The exact numbers in rules 3 to 6 are **starting values, not chess.com's own**, because it doesn't use simple fixed cutoffs for them. Keep every number in one settings file so it's easy to tune. **Results will be close to chess.com but not identical**; the README says so. (The app itself doesn't show this disclaimer, by my choice.)
 
 ### Accuracy
 

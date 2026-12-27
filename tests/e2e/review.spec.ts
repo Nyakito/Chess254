@@ -65,6 +65,31 @@ test("connect a username, see games, review one move by move", async ({ page }) 
   await expect(page.getByRole("button", { name: "Start review" })).toBeVisible({ timeout: 5_000 });
 });
 
+test("filter games by result and type, and see player names on desktop", async ({ page, isMobile }) => {
+  await mockChessCom(page);
+  await page.goto("./#/connect");
+  await page.getByLabel("chess.com username").fill(ME);
+  await page.getByRole("button", { name: "Find my profile" }).click();
+  await page.getByRole("button", { name: "Yes, that's me" }).click();
+  const rows = page.locator(".game-row");
+  await expect(rows).toHaveCount(2);
+  await page.getByRole("radio", { name: "Losses" }).click();
+  await expect(page.getByText("No games match these filters.")).toBeVisible();
+  await expect(page.getByTestId("game-count")).toContainText("0 of 2 games");
+  await page.getByRole("radio", { name: "Wins" }).click();
+  await expect(rows).toHaveCount(2);
+  await page.getByRole("radio", { name: "Blitz" }).click();
+  await expect(rows).toHaveCount(2);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.getByTestId("game-count")).toHaveText("2 games");
+
+  await rows.first().click();
+  await page.getByRole("button", { name: "Start review" }).click({ timeout: 60_000 });
+  const names = page.locator(".board-player .name");
+  if (isMobile) await expect(names.first()).toBeHidden();
+  else await expect(names).toHaveText(["Opponent1", ME]); // you played Black: board flipped, you at the bottom
+});
+
 test("show the best line, then Resume returns to the same move", async ({ page }) => {
   await page.goto("./#/paste");
   await page.getByLabel("PGN").fill('[White "A"]\n[Black "B"]\n\n1. e4 e5 2. Nf3 Qh4 3. d3 Nc6 *');
