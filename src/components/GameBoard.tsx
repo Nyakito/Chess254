@@ -24,9 +24,12 @@ interface Props {
   onMove?: (uci: string) => boolean | "wrong";
   /** Squares to ring, for a hint. */
   hint?: string | null;
+  /** Squares a lesson points at, tinted blue. */
+  marks?: string[];
 }
 
 const PLAIN = "rgba(255, 235, 59, 0.45)";
+const MARK = "rgba(74, 144, 226, 0.5)";
 const WRONG = "rgba(250, 65, 45, 0.6)";
 /** How long a wrong move stays on the board before going back. */
 export const WRONG_MS = 700;
@@ -40,7 +43,7 @@ function tint(hex: string, alpha: number) {
 }
 
 /** The review board, read-only unless `onMove` is given. All boards share the theme set in styles.css. */
-export const GameBoard = memo(function GameBoard({ id, fen: fenProp, orientation, lastMove: lastProp, arrows = [], onMove: onMoveProp, hint }: Props) {
+export const GameBoard = memo(function GameBoard({ id, fen: fenProp, orientation, lastMove: lastProp, arrows = [], onMove: onMoveProp, hint, marks }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   // A wrong move, shown in red for a moment.
   const [wrong, setWrong] = useState<{ fen: string; from: string; to: string } | null>(null);
@@ -112,6 +115,7 @@ export const GameBoard = memo(function GameBoard({ id, fen: fenProp, orientation
             <div className="sq">
               {/* Tint drawn here: a custom square renderer replaces the board's own squareStyles. */}
               {squareStyles[square] && <span className="sq-tint" style={squareStyles[square]} />}
+              {marks?.includes(square) && <span className="sq-tint" style={{ background: MARK }} />}
               {square === selected && <span className="sq-tint" style={{ background: "rgba(255, 235, 59, 0.5)" }} />}
               {square === hint && <span className="sq-hint" />}
               {children}
