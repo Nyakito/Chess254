@@ -36,6 +36,8 @@ function sampleBackup() {
 }
 
 test("import a backup, see progress, and export it again", async ({ page }) => {
+  // The imported username would sync: keep this test off chess.com, with no games to add.
+  await page.route("**/api.chess.com/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ archives: [] }) }));
   await page.goto("./#/settings");
   const backup = sampleBackup();
   await page.getByTestId("backup").locator('input[type="file"]').setInputFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
