@@ -1,0 +1,46 @@
+import type { Score } from "../engine/score";
+
+export const LABELS = [
+  "brilliant", "great", "best", "excellent", "good", "book", "tricky",
+  "inaccuracy", "mistake", "miss", "blunder", "forced",
+] as const;
+export type Label = (typeof LABELS)[number];
+
+/** One engine line, scored from the side to move in its position. */
+export interface StoredLine {
+  score: Score;
+  pv: string[];
+  depth: number;
+}
+
+/** Raw engine output for one position. Kept so labels can be recomputed without the engine. */
+export interface PositionAnalysis {
+  fen: string;
+  lines: StoredLine[]; // MultiPV order; empty for finished positions
+}
+
+export interface MoveResult {
+  ply: number;
+  label: Label;
+  /** Winning chances (0..1) for the side that moved. */
+  before: number;
+  after: number;
+  second: number | null;
+  loss: number;
+  accuracy: number;
+  /** Engine's best move in UCI, if it differs from the move played. */
+  best: string | null;
+}
+
+export interface StoredReview {
+  gameId: string;
+  engine: string;
+  nodes: number;
+  /** positions[i] is the position before ply i+1; the last entry is the final position. */
+  positions: PositionAnalysis[];
+  createdAt: number;
+  /** Everything below is derived from `positions` using the settings at `settingsVersion`. */
+  settingsVersion: number;
+  moves: MoveResult[];
+  accuracy: { w: number | null; b: number | null };
+}
