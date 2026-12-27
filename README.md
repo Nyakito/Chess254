@@ -46,26 +46,6 @@ Practice only: there are no live games and no other players.
 
 **In a browser:** open **https://nyakito.github.io/Chess254/**. In Chrome on Android you can also choose ⋮ → *Install app* to add it to your home screen.
 
-## How it works
-
-```mermaid
-flowchart LR
-    U([You]) --> UI[React app]
-    UI -- username only --> CC[(chess.com public API)]
-    CC -- finished games --> DB[(IndexedDB on your device)]
-    UI <--> DB
-    UI -- positions --> W[Web Worker]
-    W --> SF[Stockfish 19 lite, WebAssembly]
-    SF -- scores, best lines --> W
-    W --> UI
-    OB[Lichess openings list] --> UI
-```
-
-1. **Sync.** The app fetches your monthly game archives from chess.com's public API: when it opens, when it comes back to the front, when the internet returns, and every 5 minutes while it's on screen. It fetches every month since the last successful sync, so a new month or weeks with the app closed never skip a game.
-2. **Analyse.** Each position goes to Stockfish with a fixed node count and its memory cleared first, so the same game always gets the same review. The engine runs in a Web Worker, so the screen never freezes.
-3. **Label.** Engine scores become winning chances from 0 to 1, and each move is labelled by how much winning chance it gave up. Every threshold lives in one file, [`src/review/settings.ts`](src/review/settings.ts).
-4. **Store.** The raw engine results are saved, not just the labels. When a threshold changes, saved reviews are re-labelled instantly without running the engine again.
-
 ## Run it yourself
 
 You need Node.js 24 or newer.
