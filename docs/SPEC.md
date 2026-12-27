@@ -15,6 +15,7 @@ A chess training app. Connect a chess.com username and finished games appear aut
   - `favicon-16/32/64.png` and `favicon.ico`: a simpler mark (the crown over the knight on a cream disc), because the badge's text can't be read at tab size.
   - Show the full badge on the About page.
 - Put "Not affiliated with chess.com" on the About page.
+- The About page dedicates the project to the **Chess +254 WhatsApp group** and names the developer, chess.com player **L0ndon-Player** (linked to their chess.com profile).
 
 ## Target
 
@@ -302,7 +303,7 @@ Used for "Play it out" only. Offer levels from beginner to full strength. Read t
 ## Look and feel
 
 - Dark theme with a green and cream board, large and clean, familiar to a chess.com user but clearly its own app with its own name.
-- **Polish matters:** every screen, menu and the pieces should look finished, not like a prototype: consistent spacing and type, icons instead of bare text where it helps, clear pressed and loading states, and smooth transitions. Use one original, clean piece set throughout.
+- **Polish matters:** every screen, menu and the pieces should look finished, not like a prototype: consistent spacing and type, icons instead of bare text where it helps, clear pressed and loading states, and smooth transitions. Use react-chessboard's default pieces throughout: the "cburnett" set by Colin M.L. Burnett (CC BY-SA 3.0), credited on the About page and in the README.
 - Phone first: board at full width, controls within thumb reach. On a computer, put the panel beside the board.
 - Drag pieces or tap to move, show legal moves as dots, highlight the last move, and allow flipping the board.
 - Smooth piece movement and simple move sounds, with a mute button.

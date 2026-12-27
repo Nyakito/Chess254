@@ -6,8 +6,15 @@ import { Badge } from "./Badge";
 /** Move list with each move's badge. `current` is the number of plies played on the board. */
 export function ReviewMoveList({ plies, moves, current, onSelect }: { plies: PlyInfo[]; moves: MoveResult[]; current: number; onSelect: (ply: number) => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Scroll only the list itself. scrollIntoView would also scroll the page, pulling the board
+  // out of view on a phone every time Next is pressed.
   useEffect(() => {
-    ref.current?.querySelector(".move.current")?.scrollIntoView({ block: "nearest" });
+    const list = ref.current;
+    const el = list?.querySelector<HTMLElement>(".move.current");
+    if (!list || !el) return;
+    const top = el.offsetTop; // .movelist is position: relative
+    if (top < list.scrollTop) list.scrollTop = top - 4;
+    else if (top + el.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + el.offsetHeight - list.clientHeight + 4;
   }, [current]);
   const blackFirst = plies[0]?.color === "b";
   const startNo = Number(plies[0]?.fenBefore.split(" ")[5] ?? 1);
