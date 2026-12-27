@@ -19,6 +19,7 @@ A chess training app. Connect a chess.com username and finished games appear aut
 ## Target
 
 - A web app that installs on my Android phone and also works on my computer (a PWA).
+- **Test phone:** Redmi Note 14 on Android 16, using Chrome (install from Chrome, not the Xiaomi browser, so the share target and offline mode work). It's a mid-range phone, so tune the engine's node count on it and keep the UI light.
 - Runs in the browser with no server, login, ads or tracking. The only thing it sends out is the username, to chess.com, to fetch that player's public games.
 - Anyone can use it with their own chess.com username. Each person's data stays on their own device.
 - After the first load, everything works offline except syncing games. Puzzles work offline once downloaded.
