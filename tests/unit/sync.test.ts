@@ -131,7 +131,7 @@ describe("chess.com sync", () => {
     const g = (await db.games.toArray())[0];
     expect(g.opening).toMatch(/^Sicilian Defense/);
     expect(g.eco).toMatch(/^B/);
-  });
+  }, 30_000); // builds the whole openings index, slow on a busy CI machine
 
   it("waits and retries on 429, longer each time", async () => {
     const waits: number[] = [];
