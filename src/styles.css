@@ -444,7 +444,7 @@ button.big { position: relative; font-size: 1.1rem; padding: 14px 28px; border-r
 .puzzle-card.shown { border-left-color: #5b8bb0; }
 .practice-board { margin: 0 -12px; }
 @media (min-width: 600px) { .practice-board { margin: 0; } }
-.practice-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.practice-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
 .practice-actions .next { font-size: 1.05rem; }
 
 /* Time trouble */
@@ -520,3 +520,32 @@ button.big { position: relative; font-size: 1.1rem; padding: 14px 28px; border-r
 .topbar .back { margin-left: -6px; }
 .topbar { justify-content: flex-start; gap: 2px; }
 .brand { margin-right: auto; }
+
+/* Puzzles */
+.puzzles-hub { max-width: 640px; margin: 8px auto 0; display: grid; gap: 12px; }
+.rating-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px; border-radius: 18px; background: linear-gradient(135deg, #3a2f20, var(--panel) 70%); box-shadow: var(--shadow); }
+.big-rating { font-size: 2.6rem; font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; }
+.sparkline { color: #e6912c; flex: none; }
+.rush-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.puzzles-card .menu-icon { background: linear-gradient(135deg, #e6912c, #b86a14); }
+.theme-group { display: grid; gap: 6px; }
+.theme-group .chips { flex-wrap: wrap; overflow: visible; }
+.offline-box { display: grid; gap: 8px; }
+.offline-box p { margin: 0; }
+.run-head { max-width: 640px; margin: 4px auto 6px; }
+.solution-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.solution-line .muted { margin-left: 4px; }
+.puzzle-note { margin-top: 6px; }
+.rating-change { font-weight: 800; }
+.rating-change.up { color: #a6d86f; }
+.rating-change.down { color: #ff8a7d; }
+.rush-bar { display: flex; align-items: center; justify-content: space-between; max-width: 640px; margin: 4px auto 8px; padding: 10px 16px; border-radius: 14px; background: var(--panel); }
+.rush-clock { font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rush-clock.low { color: #ff8a7d; }
+.rush-score { font-size: 1.8rem; font-weight: 800; color: #a6d86f; }
+.rush-strikes span { margin-left: 4px; font-weight: 800; color: var(--panel-3); font-size: 1.2rem; }
+.rush-strikes span.bad { color: #fa412d; }
+.rush-marks { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin: 4px 0 14px; }
+.rush-marks span { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; font-weight: 800; font-size: 0.9rem; }
+.rush-marks .ok { background: rgba(129, 182, 76, 0.25); color: #a6d86f; }
+.rush-marks .bad { background: rgba(250, 65, 45, 0.2); color: #ff8a7d; }

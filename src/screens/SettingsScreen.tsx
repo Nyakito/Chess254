@@ -18,7 +18,7 @@ async function removeUserData(owner: string) {
 export function SettingsScreen() {
   const sync = useLiveQuery(() => db.sync.get("sync"), []);
   const persisted = useLiveQuery(() => db.kv.get("persisted"), []);
-  const rating = useLiveQuery(() => db.kv.get("rating"), []);
+  const rating = useLiveQuery(async () => (await db.kv.get("rating")) ?? null, []);
   const status = useSyncStatus();
   const [leaving, setLeaving] = useState<"change" | "disconnect" | null>(null);
   const [muted, setM] = useState(isMuted());
@@ -64,9 +64,7 @@ export function SettingsScreen() {
       <div className="panel">
         <h3>Your rating</h3>
         <p className="muted small">Used when a game has no rating, for example some pasted PGNs.</p>
-        <input type="number" min={100} max={3500} step={50} inputMode="numeric" aria-label="Your rating"
-          value={(rating?.value as number | undefined) ?? 1200}
-          onChange={(e) => void db.kv.put({ key: "rating", value: Math.max(100, Math.min(3500, Number(e.target.value) || 1200)) })} />
+        {rating !== undefined && <RatingInput saved={(rating?.value as number | undefined) ?? 1200} />}
       </div>
 
       <div className="panel">
@@ -92,3 +90,26 @@ export function SettingsScreen() {
   );
 }
 
+/**
+ * Free typing: the box can be cleared and any number typed. It's saved when it's a sensible
+ * rating (100 to 3500), and an unfinished value goes back to the saved one on leaving the box.
+ */
+function RatingInput({ saved }: { saved: number }) {
+  const [draft, setDraft] = useState(String(saved));
+  const n = Number(draft);
+  const valid = draft.trim() !== "" && Number.isInteger(n) && n >= 100 && n <= 3500;
+  return (
+    <>
+      <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={4} aria-label="Your rating"
+        value={draft} aria-invalid={!valid}
+        onChange={(e) => {
+          const v = e.target.value.replace(/\D/g, "");
+          setDraft(v);
+          const x = Number(v);
+          if (v && x >= 100 && x <= 3500) void db.kv.put({ key: "rating", value: x });
+        }}
+        onBlur={() => { if (!valid) setDraft(String(saved)); }} />
+      {!valid && <p className="muted small">Enter a rating from 100 to 3500.</p>}
+    </>
+  );
+}

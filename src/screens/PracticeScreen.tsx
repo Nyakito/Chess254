@@ -99,6 +99,8 @@ function Puzzle({ slip, title, n, of, opponent, onNext }: {
   const [hint, setHint] = useState(false);
   const [tries, setTries] = useState(0);
   const [steps, setSteps] = useState<LineStep[]>([]);
+  // After "Redo", tries don't change the schedule again: the first try is what counts.
+  const [redone, setRedone] = useState(false);
   const toMove = slip.fen.split(" ")[1] === "w" ? "white" : "black";
   const line = useMemo(() => playLine(slip.fen, slip.line.slice(0, 7)), [slip]);
 
@@ -116,7 +118,11 @@ function Puzzle({ slip, title, n, of, opponent, onNext }: {
     return () => clearTimeout(t);
   }, [status, steps, line]);
 
-  function onMove(uci: string): boolean {
+  function redo() {
+    setRedone(true); setStatus("solving"); setFen(slip.fen); setLast(null); setSteps([]); setHint(false);
+  }
+
+  function onMove(uci: string): boolean | "wrong" {
     if (status === "solved" || status === "shown") return false;
     if (solves(slip, uci)) {
       const s = playLine(slip.fen, [uci])[0];
@@ -126,14 +132,15 @@ function Puzzle({ slip, title, n, of, opponent, onNext }: {
       setSteps(uci === slip.line[0] ? [s] : line);
       setStatus("solved");
       playMove(s.san.includes("#") ? "end" : "capture");
-      void grade(slip, tries === 0 && !hint ? Rating.Good : Rating.Hard);
+      if (!redone) void grade(slip, tries === 0 && !hint ? Rating.Good : Rating.Hard);
       return true;
     }
     setTries(tries + 1);
     setStatus("wrong");
     playMove("check");
-    if (tries === 0) void grade(slip, Rating.Again);
-    return false;
+    if (tries === 0 && !redone) void grade(slip, Rating.Again);
+    // The piece goes where it was played, in red, then back by itself.
+    return "wrong";
   }
 
   const who = opponent ? (opponent.userColor === "w" ? opponent.black.username : opponent.white.username) : null;
@@ -166,13 +173,14 @@ function Puzzle({ slip, title, n, of, opponent, onNext }: {
       <div className="practice-actions">
         {status === "solved" || status === "shown" ? (
           <>
-            <button onClick={() => navigate(`review/${encodeURIComponent(slip.gameId)}/${slip.ply}`)}>See it in the game</button>
+            <button onClick={redo}>Redo</button>
+            <button onClick={() => navigate(`review/${encodeURIComponent(slip.gameId)}/${slip.ply}`)}>See in game</button>
             <button className="primary next" onClick={onNext}>Next puzzle</button>
           </>
         ) : (
           <>
             <button onClick={() => setHint(true)} disabled={hint}>Hint</button>
-            <button onClick={() => { setStatus("shown"); setSteps([]); setFen(slip.fen); setLast(null); if (tries === 0) void grade(slip, Rating.Again); }}>Show answer</button>
+            <button onClick={() => { setStatus("shown"); setSteps([]); setFen(slip.fen); setLast(null); if (tries === 0 && !redone) void grade(slip, Rating.Again); }}>Show answer</button>
           </>
         )}
       </div>

@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { memo, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Chess, type Square } from "chess.js";
 import { Chessboard } from "react-chessboard";
 import type { Label } from "../review/types";
@@ -17,13 +17,21 @@ interface Props {
   /** The move just played, coloured by its label (or plain yellow without one). */
   lastMove?: { from: string; to: string; label?: Label } | null;
   arrows?: BoardArrow[];
-  /** Makes the board playable: drag or tap a piece, then a square. Return false to refuse the move. */
-  onMove?: (uci: string) => boolean;
+  /**
+   * Makes the board playable: drag or tap a piece, then a square. Return false to refuse the
+   * move, or "wrong" to show it in red where it was played before it goes back by itself.
+   */
+  onMove?: (uci: string) => boolean | "wrong";
   /** Squares to ring, for a hint. */
   hint?: string | null;
 }
 
 const PLAIN = "rgba(255, 235, 59, 0.45)";
+const WRONG = "rgba(250, 65, 45, 0.6)";
+/** How long a wrong move stays on the board before going back. */
+export const WRONG_MS = 700;
+/** A tap that moves the finger less than this is a tap, not a drag: on phones fingers wobble. */
+const DRAG_DISTANCE = 8;
 
 /** Hex colour with alpha, for tinting squares in a label's colour. */
 function tint(hex: string, alpha: number) {
@@ -32,8 +40,19 @@ function tint(hex: string, alpha: number) {
 }
 
 /** The review board, read-only unless `onMove` is given. All boards share the theme set in styles.css. */
-export function GameBoard({ id, fen, orientation, lastMove, arrows = [], onMove, hint }: Props) {
+export const GameBoard = memo(function GameBoard({ id, fen: fenProp, orientation, lastMove: lastProp, arrows = [], onMove: onMoveProp, hint }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
+  // A wrong move, shown in red for a moment.
+  const [wrong, setWrong] = useState<{ fen: string; from: string; to: string } | null>(null);
+  useEffect(() => {
+    if (!wrong) return;
+    const t = setTimeout(() => setWrong(null), WRONG_MS);
+    return () => clearTimeout(t);
+  }, [wrong]);
+  useEffect(() => setWrong(null), [fenProp]);
+  const fen = wrong?.fen ?? fenProp;
+  const onMove = wrong ? undefined : onMoveProp;
+  const lastMove = wrong ? null : lastProp;
   const legal = useMemo(() => {
     if (!onMove) return null;
     try {
@@ -50,7 +69,12 @@ export function GameBoard({ id, fen, orientation, lastMove, arrows = [], onMove,
     setSelected(null);
     if (!m || !onMove) return false;
     // Promotions become a queen; that's the right choice in nearly every puzzle.
-    return onMove(from + to + (m.promotion ? "q" : ""));
+    const verdict = onMove(from + to + (m.promotion ? "q" : ""));
+    if (verdict === "wrong") {
+      setWrong({ fen: m.after, from, to });
+      return true;
+    }
+    return verdict;
   }
   function onSquareClick({ square }: { square: string }) {
     if (!legal) return;
@@ -58,22 +82,24 @@ export function GameBoard({ id, fen, orientation, lastMove, arrows = [], onMove,
     setSelected(legal.some((m) => m.from === square) && selected !== square ? square : null);
   }
   const squareStyles = useMemo<Record<string, CSSProperties>>(() => {
+    if (wrong) return { [wrong.from]: { background: WRONG }, [wrong.to]: { background: WRONG } };
     if (!lastMove) return {};
     const bg = lastMove.label ? tint(LABEL_META[lastMove.label].color, 0.5) : PLAIN;
     return { [lastMove.from]: { background: bg }, [lastMove.to]: { background: bg } };
-  }, [lastMove]);
+  }, [lastMove, wrong]);
 
   const badgeSquare = lastMove?.label ? lastMove.to : null;
   const label = lastMove?.label;
 
   return (
-    <div className="board" data-testid="board" data-fen={fen}>
+    <div className={`board${wrong ? " wrong-move" : ""}`} data-testid="board" data-fen={fen}>
       <Chessboard
         options={{
           id,
           position: fen,
           boardOrientation: orientation,
           allowDragging: !!onMove,
+          dragActivationDistance: DRAG_DISTANCE,
           canDragPiece: ({ square }) => !!legal?.some((m) => m.from === square),
           onPieceDrop: ({ sourceSquare, targetSquare }) => (targetSquare ? tryMove(sourceSquare, targetSquare) : false),
           onSquareClick,
@@ -101,4 +127,4 @@ export function GameBoard({ id, fen, orientation, lastMove, arrows = [], onMove,
       />
     </div>
   );
-}
+});
