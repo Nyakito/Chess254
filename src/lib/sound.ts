@@ -1,7 +1,7 @@
 // Move sounds made with the Web Audio API at run time: no audio files, nothing copied.
 const KEY = "chess254.muted";
 let ctx: AudioContext | null = null;
-let muted = localStorage.getItem(KEY) === "1";
+let muted = typeof localStorage !== "undefined" && localStorage.getItem(KEY) === "1";
 
 export const isMuted = () => muted;
 export function setMuted(m: boolean) {
