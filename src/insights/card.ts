@@ -131,7 +131,9 @@ export async function renderWeekCard(r: WeekReport, username: string, userColor:
   ctx.textAlign = "left";
   ctx.fillStyle = "#a8a39b";
   ctx.font = `500 36px ${FONT}`;
-  ctx.fillText(`${total} games${winRate !== null ? ` · ${Math.round(winRate * 100)}% won` : ""}`, 80, 750);
+  // Move counts below come from reviewed games only, so say how many that is.
+  const covered = r.reviewed < total ? ` · moves from ${r.reviewed} of ${total} reviewed` : "";
+  ctx.fillText(`${total} games${winRate !== null ? ` · ${Math.round(winRate * 100)}% won` : ""}${covered}`, 80, 750, W - 160);
 
   // Rating changes, one chip per time control
   let x = 80;

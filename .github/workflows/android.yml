@@ -37,10 +37,18 @@ jobs:
         run: |
           echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
           export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
-          VERSION="${GITHUB_REF_NAME#v}"
-          [[ "$GITHUB_REF_TYPE" == tag ]] || VERSION="0.0.${GITHUB_RUN_NUMBER}-dev"
+          # versionCode comes from the tag (v0.3.0 -> 300), so it always grows between releases,
+          # even if the repository's run counter starts again.
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            IFS=. read -r MA MI PA <<< "${VERSION%%-*}"
+            CODE=$((MA * 10000 + MI * 100 + PA))
+          else
+            VERSION="0.0.${GITHUB_RUN_NUMBER}-dev"
+            CODE=${GITHUB_RUN_NUMBER}
+          fi
           cd android
-          ./gradlew assembleRelease -PversionCode=${GITHUB_RUN_NUMBER} -PversionName="$VERSION"
+          ./gradlew assembleRelease -PversionCode=${CODE} -PversionName="$VERSION"
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Chess254.apk"
           rm -f "$RUNNER_TEMP/release.jks"
       - name: Check the APK is signed

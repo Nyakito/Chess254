@@ -212,7 +212,7 @@ function Moment({ title, m, games, practise }: { title: string; m: NonNullable<W
       <span className="muted small">{title}</span>
       <div className="mini-board"><GameBoard id={`m-${m.gameId}-${m.ply}`} fen={m.fen} orientation={g?.userColor === "b" ? "black" : "white"} lastMove={{ from: m.from, to: m.to, label: m.label }} /></div>
       <strong>{Math.ceil(m.ply / 2)}{m.ply % 2 ? "." : "..."} {m.san}</strong>
-      <button onClick={() => navigate(`review/${encodeURIComponent(m.gameId)}/${m.ply}`)}>{practise ? "Practise this" : "See it"}</button>
+      <button onClick={() => navigate(`review/${encodeURIComponent(m.gameId)}/${m.ply}`)}>{practise ? "Play it again" : "See it"}</button>
     </div>
   );
 }
