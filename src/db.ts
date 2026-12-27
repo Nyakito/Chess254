@@ -52,14 +52,16 @@ export interface KV {
 
 export class Chess254DB extends Dexie {
   games!: EntityTable<GameRecord, "id">;
-  meta!: EntityTable<SyncState | (KV & { key: string }), "key">;
+  sync!: EntityTable<SyncState, "key">;
+  kv!: EntityTable<KV, "key">;
   reviews!: EntityTable<import("./review/types").StoredReview, "gameId">;
 
   constructor(name = "chess254") {
     super(name);
     this.version(1).stores({
       games: "id, endTime, owner, source",
-      meta: "key",
+      sync: "key",
+      kv: "key",
       reviews: "gameId",
     });
   }

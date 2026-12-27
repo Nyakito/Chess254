@@ -5,7 +5,7 @@
  * The loss table follows chess.com's public description of Classification V2. The other
  * numbers are starting values, not chess.com's own.
  */
-export const REVIEW_SETTINGS = {
+export const REVIEW_SETTINGS: ReviewSettings = {
   version: 1,
 
   engine: {
@@ -45,6 +45,16 @@ export const REVIEW_SETTINGS = {
 
   /** accuracy = a * exp(-k * lossPercent) - b, kept within 0..100 */
   accuracy: { a: 103.1668, k: 0.04354, b: 3.1669 },
-} as const;
+};
 
-export type ReviewSettings = typeof REVIEW_SETTINGS;
+export interface ReviewSettings {
+  version: number;
+  engine: { nodes: number; multipv: number };
+  winK: number;
+  bands: { winning: number; equalLow: number; equalHigh: number; losing: number };
+  bestEpsilon: number;
+  loss: { excellent: number; good: number; inaccuracy: number; mistake: number };
+  miss: { afterAtMost: number };
+  defaultRating: number;
+  accuracy: { a: number; k: number; b: number };
+}

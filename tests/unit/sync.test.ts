@@ -60,7 +60,7 @@ beforeEach(async () => {
   api = new FakeChessCom();
   clock = Date.UTC(2026, 11, 20);
   deps = { db, fetcher: api.fetcher, sleep: async () => {}, now: () => clock, openings: async () => null };
-  await db.meta.put({ key: "sync", username: ME });
+  await db.sync.put({ key: "sync", username: ME });
 });
 
 describe("chess.com sync", () => {
@@ -151,7 +151,7 @@ describe("chess.com sync", () => {
     await syncGames(deps);
     clock += 120_000;
     await expect(syncGames({ ...deps, fetcher: async () => { throw new TypeError("offline"); } })).rejects.toThrow(/internet/);
-    expect((await db.meta.get("sync")) as { lastError?: string }).toMatchObject({ lastError: expect.stringMatching(/internet/) });
+    expect((await db.sync.get("sync")) as { lastError?: string }).toMatchObject({ lastError: expect.stringMatching(/internet/) });
     expect(await db.games.count()).toBe(1);
   });
 

@@ -20,7 +20,7 @@ export interface SyncResult {
 const FIRST_MONTHS = 3;
 
 export async function getSyncState(db: Chess254DB): Promise<SyncState | undefined> {
-  return (await db.meta.get("sync")) as SyncState | undefined;
+  return db.sync.get("sync");
 }
 
 /**
@@ -32,7 +32,7 @@ export async function syncGames(deps: SyncDeps): Promise<SyncResult> {
   const { db, now } = deps;
   const state = await getSyncState(db);
   if (!state) throw new Error("No chess.com username connected.");
-  await db.meta.put({ ...state, lastAttempt: now() });
+  await db.sync.put({ ...state, lastAttempt: now() });
   try {
     const archives = await fetchArchives(state.username, deps.fetcher, deps.sleep);
     let months: string[];
@@ -46,10 +46,10 @@ export async function syncGames(deps: SyncDeps): Promise<SyncResult> {
     }
     const added = await loadMonths(deps, state, months, state.lastSuccess !== undefined);
     const oldest = [state.oldestMonth, ...months].filter((m): m is string => !!m).sort()[0];
-    await db.meta.put({ ...state, archives, oldestMonth: oldest, lastAttempt: now(), lastSuccess: now(), lastError: undefined });
+    await db.sync.put({ ...state, archives, oldestMonth: oldest, lastAttempt: now(), lastSuccess: now(), lastError: undefined });
     return { added, months };
   } catch (e) {
-    await db.meta.put({ ...state, lastAttempt: now(), lastError: e instanceof Error ? e.message : String(e) });
+    await db.sync.put({ ...state, lastAttempt: now(), lastError: e instanceof Error ? e.message : String(e) });
     throw e;
   }
 }
@@ -64,7 +64,7 @@ export async function loadOlder(deps: SyncDeps): Promise<SyncResult | null> {
   if (!month) return null;
   // Older games are history, not news: don't mark them "New".
   const added = await loadMonths(deps, state, [month], false);
-  await deps.db.meta.put({ ...(await getSyncState(deps.db))!, archives, oldestMonth: month });
+  await deps.db.sync.put({ ...(await getSyncState(deps.db))!, archives, oldestMonth: month });
   return { added, months: [month] };
 }
 
