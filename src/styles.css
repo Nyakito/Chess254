@@ -244,6 +244,71 @@ textarea { width: 100%; background: #1a1917; border: 1px solid var(--line); bord
   .movelist { max-height: none; flex: 1; }
 }
 
+/* Review screen: explanation on top, full-width board, sideways moves, actions at the bottom. */
+.review {
+  display: grid; gap: 8px; max-width: 1200px; margin: 0 auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "back" "top" "board" "strip" "actions";
+}
+.review-top { grid-area: top; }
+.review-board { grid-area: board; }
+.review .strip { grid-area: strip; }
+.review-list { grid-area: list; display: none; }
+.review-actions { grid-area: actions; }
+.back-summary { grid-area: back; justify-self: start; }
+.review .explain { min-height: 112px; background: var(--panel); box-shadow: var(--shadow); }
+.review .explain p { margin-top: 6px; }
+.eval-chip { margin-left: auto; background: var(--panel-3); border-radius: 7px; padding: 2px 9px; font-weight: 800; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.explain-head .eval-chip + .speak { margin-left: 0; }
+.line-card { border-left-color: var(--accent); }
+.line-card .link { padding-top: 4px; }
+
+/* Phones: the board runs edge to edge. */
+@media (max-width: 899px) {
+  .screen:has(.review) { padding: 0; }
+  .review-top { padding: 0 10px; }
+  .review-board .board-wrap { gap: 0; }
+  .review-board .evalbar { width: 12px; border-radius: 0; }
+  .review-board .evalbar-label { display: none; } /* the number is in the card above */
+  .review-board .board { border-radius: 0; box-shadow: none; }
+  .review-actions {
+    position: sticky; bottom: 0; z-index: 5; background: var(--bg);
+    padding: 8px 10px max(10px, env(safe-area-inset-bottom)); box-shadow: 0 -8px 18px rgba(0, 0, 0, 0.3);
+  }
+  .back-summary { padding: 2px 12px 0; min-height: 30px; }
+}
+
+.strip { display: flex; align-items: center; gap: 2px; padding: 0 2px; }
+.strip-arrow { background: transparent; box-shadow: none; min-width: 44px; min-height: 48px; padding: 0; color: var(--muted); }
+.strip-arrow:hover:not(:disabled) { background: transparent; color: var(--text); }
+.strip-moves { position: relative; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 1; scroll-snap-type: x proximity; mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent); }
+.strip-moves::-webkit-scrollbar { display: none; }
+.strip-move { background: transparent; box-shadow: none; min-height: 46px; padding: 4px 8px; gap: 5px; white-space: nowrap; flex: none; border-radius: 8px; font-size: 1.05rem; }
+.strip-move:hover:not(:disabled) { background: var(--panel-2); }
+.strip-move.current { background: var(--panel-2); box-shadow: inset 0 -3px 0 var(--text); }
+.strip-no { color: var(--muted); font-weight: 600; }
+.strip-line .strip-move.current { box-shadow: inset 0 -3px 0 var(--accent); }
+
+.review-actions { display: grid; grid-template-columns: repeat(3, 1fr) 1.6fr; gap: 6px; align-items: stretch; }
+.review-actions:has(> :nth-child(3):last-child) { grid-template-columns: 1fr 1fr 1.6fr; }
+.action { flex-direction: column; gap: 2px; background: transparent; box-shadow: none; min-height: 58px; font-size: 0.8rem; color: var(--muted); padding: 4px; }
+.action:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
+.action.hot { color: var(--accent-hi); }
+.review-actions .next { font-size: 1.3rem; font-weight: 800; min-height: 58px; border-radius: 12px; }
+
+/* Wide screens: board on the left; explanation, move list and actions beside it. */
+@media (min-width: 900px) {
+  .review {
+    grid-template-columns: minmax(0, min(76vh, 700px)) minmax(320px, 1fr);
+    grid-template-rows: auto auto auto 1fr auto;
+    grid-template-areas: "board back" "board top" "board strip" "board list" "board actions";
+    align-items: start; column-gap: 16px;
+  }
+  .review-board { position: sticky; top: 64px; }
+  .review-list { display: block; min-height: 0; }
+  .review-list .movelist { max-height: calc(76vh - 330px); min-height: 120px; }
+}
+
 /* Settings and About */
 .settings h2, .about h2 { margin: 6px 0 12px; }
 .settings .panel { margin-top: 12px; }

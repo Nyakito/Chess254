@@ -117,7 +117,7 @@ test("works offline after the first load: engine and opening book included", asy
   await page.getByRole("button", { name: "Try a sample game" }).click();
   await page.getByRole("button", { name: "Paul Morphy" }).click();
   await page.getByRole("button", { name: "Start review" }).click({ timeout: 90_000 });
-  await expect(page.locator('.move[data-label="book"]').first()).toBeVisible();
+  await expect(page.locator('.strip-move[data-label="book"]').first()).toBeVisible();
   await context.setOffline(false);
 });
 
@@ -130,6 +130,6 @@ test("Next and Previous keep the board in view on a phone", async ({ page }) => 
   for (let i = 0; i < 20; i++) await page.getByRole("button", { name: "Next move" }).click();
   await page.getByRole("button", { name: "Previous move" }).click();
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
-  // ...while the move list itself followed along.
-  expect(await page.getByTestId("movelist").evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  // ...while the sideways move strip followed along.
+  expect(await page.locator(".strip-moves").evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
 });

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { GameRecord } from "../db";
-import { negate, winChance } from "../engine/score";
+import { formatScore, negate, winChance } from "../engine/score";
 import { Badge, LABEL_META, LABEL_ORDER } from "../components/Badge";
 import { EvalBar } from "../components/EvalBar";
 import { EvalGraph } from "../components/EvalGraph";
 import { GameBoard, type BoardArrow } from "../components/GameBoard";
+import { MoveStrip } from "../components/MoveStrip";
 import { ReviewMoveList } from "../components/ReviewMoveList";
 import { SpeakButton } from "../components/SpeakButton";
 import { goBack } from "../lib/router";
@@ -227,81 +228,122 @@ function ReviewView({ game, parsed, review }: { game: GameRecord; parsed: Parsed
     : move && result ? { from: move.from, to: move.to, label: result.label } : null;
   const barValue = line ? line.whiteAt(line.index) : whiteValues[ply];
 
+  const bar = line ? barFromWhite(barValue) : barFrom(barValue, review, ply);
+  const evalText = ("result" in bar && bar.result) || formatScore(bar.score);
+
   return (
-    <div className="viewer">
-      <div className="board-col">
-        <PlayerRow game={game} side={orientation === "white" ? "b" : "w"} accuracy={review.accuracy} />
-        <div className="board-wrap">
-          <EvalBar ev={line ? barFromWhite(barValue) : barFrom(barValue, review, ply)} orientation={orientation} />
-          <GameBoard id="review" fen={fen} orientation={orientation} lastMove={lastMove} arrows={arrows} />
-        </div>
-        <PlayerRow game={game} side={orientation === "white" ? "w" : "b"} accuracy={review.accuracy} />
+    <div className="review" data-testid="review">
+      {/* 1. Explanation on top, like a coach's note above the board. */}
+      <div className="review-top">
+        {line ? (
+          <div className="explain line-card" data-testid="line-panel">
+            <div className="explain-head">
+              <strong>{line.title}</strong>
+              <span className="eval-chip">{evalText}</span>
+            </div>
+            <p className="line-idea" aria-live="polite">
+              {lineStep ? <><strong>{lineStep.san}</strong>{lineStep.idea ? `: ${lineStep.idea}.` : "."}</> : <span className="muted">Press Next to play the line move by move.</span>}
+            </p>
+            <button className="link" onClick={() => setLine(null)}>Resume at move {Math.ceil(ply / 2)} →</button>
+          </div>
+        ) : result && sentence ? (
+          <div className="explain" data-testid="explanation" style={{ borderColor: LABEL_META[result.label].color }}>
+            <div className="explain-head">
+              <Badge label={result.label} size={26} title={false} />
+              <strong style={{ color: LABEL_META[result.label].color }}>{LABEL_META[result.label].name}</strong>
+              <span className="eval-chip">{evalText}</span>
+              <SpeakButton text={sentence} />
+            </div>
+            <p>{sentence}</p>
+            {alts.length > 0 && (
+              <ul className="alts">
+                {alts.map((a, i) => (
+                  <li key={a.steps[0].san}>
+                    <button className="alt-link" onClick={() => openAltLine(i)}>
+                      <span className="dot" style={{ background: ARROW_ALT }} />
+                      <span><strong>{a.steps[0].san}</strong> was also good{a.steps[0].idea ? `: ${a.steps[0].idea.toLowerCase()}` : ""}. <span className="see">See line →</span></span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : (
+          <div className="explain">
+            <div className="explain-head"><strong>{game.white.username} vs {game.black.username}</strong><span className="eval-chip">{evalText}</span></div>
+            <p className="muted">Press Next to go through the game move by move.</p>
+          </div>
+        )}
       </div>
 
-      <aside className="side panel">
-        <div className="side-head row-between">
-          <button className="link" onClick={() => setMode("summary")}>← Summary</button>
-          <button className="link" onClick={() => setOrientation((o) => (o === "white" ? "black" : "white"))} aria-label="Flip board">⇅ Flip</button>
+      {/* 2. The board, as wide as the screen. */}
+      <div className="review-board">
+        <div className="board-wrap">
+          <EvalBar ev={bar} orientation={orientation} />
+          <GameBoard id="review" fen={fen} orientation={orientation} lastMove={lastMove} arrows={arrows} />
         </div>
+      </div>
 
+      {/* 3. Moves run sideways under the board; inside a line, the line's moves. */}
+      <MoveStrip
+        items={line
+          ? line.steps.map((st, i) => ({ key: i + 1, san: st.san, color: st.color, label: undefined, no: lineMoveNo(line, i) }))
+          : parsed.plies.map((p, i) => ({ key: p.ply, san: p.san, color: p.color, label: review.moves[i]?.label, no: Number(p.fenBefore.split(" ")[5]) }))}
+        current={line ? line.index : ply}
+        onSelect={line ? stepLine : go}
+        onPrev={() => (line ? stepLine(line.index - 1) : go(ply - 1))}
+        onNext={() => (line ? stepLine(line.index + 1) : go(ply + 1))}
+        atStart={line ? line.index === 0 : ply === 0}
+        atEnd={line ? line.index === line.steps.length : ply === n}
+        variant={line ? "line" : "game"}
+      />
+
+      {/* Wide screens also keep the full move list beside the board. */}
+      <div className="review-list">
+        <ReviewMoveList plies={parsed.plies} moves={review.moves} current={ply} onSelect={go} />
+      </div>
+
+      {/* 4. Actions within thumb reach, with a big Next. */}
+      <div className="review-actions" role="toolbar" aria-label="Review actions">
         {line ? (
-          <LinePanel line={line} onStep={stepLine} onResume={() => setLine(null)} moveNo={ply} />
+          <button className="action" onClick={() => setLine(null)}>
+            <ActionIcon d="M11 5 4 12l7 7M4 12h16" />Resume
+          </button>
         ) : (
           <>
-            {result && sentence ? (
-              <div className="explain" data-testid="explanation" style={{ borderColor: LABEL_META[result.label].color }}>
-                <div className="explain-head">
-                  <Badge label={result.label} size={26} title={false} />
-                  <strong style={{ color: LABEL_META[result.label].color }}>{LABEL_META[result.label].name}</strong>
-                  <SpeakButton text={sentence} />
-                </div>
-                <p>{sentence}</p>
-                {alts.length > 0 && (
-                  <ul className="alts">
-                    {alts.map((a, i) => (
-                      <li key={a.steps[0].san}>
-                        <button className="alt-link" onClick={() => openAltLine(i)}>
-                          <span className="dot" style={{ background: ARROW_ALT }} />
-                          <span><strong>{a.steps[0].san}</strong> was also good{a.steps[0].idea ? `: ${a.steps[0].idea.toLowerCase()}` : ""}. <span className="see">See line →</span></span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {result.best && (
-                  <div className="row">
-                    <button className={SHOW_LINE_FOR.has(result.label) ? "primary" : ""} onClick={openBestLine}>Show best line</button>
-                    <button onClick={openPlayedLine}>What was played</button>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="explain muted">Step through the game to see each move explained.</div>
-            )}
-            <ReviewMoveList plies={parsed.plies} moves={review.moves} current={ply} onSelect={go} />
+            <button className={`action${result && SHOW_LINE_FOR.has(result.label) ? " hot" : ""}`} onClick={openBestLine} disabled={!result?.best} aria-label="Show best line">
+              <ActionIcon d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z" />Best
+            </button>
+            <button className="action" onClick={openPlayedLine} disabled={!result?.best} aria-label="What was played">
+              <ActionIcon d="M4 6h16M4 12h10M4 18h6" />Played
+            </button>
           </>
         )}
-
-        <div className="nav" role="toolbar" aria-label="Move navigation">
-          {line ? (
-            <>
-              <button onClick={() => stepLine(0)} aria-label="Line start" disabled={line.index === 0}>⏮</button>
-              <button onClick={() => stepLine(line.index - 1)} aria-label="Previous move" disabled={line.index === 0}>◀</button>
-              <button onClick={() => stepLine(line.index + 1)} aria-label="Next move" disabled={line.index === line.steps.length}>▶</button>
-              <button className="primary resume" onClick={() => setLine(null)}>Resume</button>
-            </>
-          ) : (
-            <>
-              <button onClick={() => go(0)} aria-label="First move" disabled={ply === 0}>⏮</button>
-              <button onClick={() => go(ply - 1)} aria-label="Previous move" disabled={ply === 0}>◀</button>
-              <button onClick={() => go(ply + 1)} aria-label="Next move" disabled={ply === n}>▶</button>
-              <button onClick={() => go(n)} aria-label="Last move" disabled={ply === n}>⏭</button>
-            </>
-          )}
-        </div>
-      </aside>
+        <button className="action" onClick={() => setOrientation((o) => (o === "white" ? "black" : "white"))} aria-label="Flip board">
+          <ActionIcon d="M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4" />Flip
+        </button>
+        <button className="primary next" onClick={() => (line ? stepLine(line.index + 1) : go(ply + 1))}
+          disabled={line ? line.index === line.steps.length : ply === n} aria-label="Next move">
+          Next
+        </button>
+      </div>
+      <button className="link back-summary" onClick={() => setMode("summary")}>← Summary</button>
     </div>
   );
+}
+
+function ActionIcon({ d }: { d: string }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function lineMoveNo(line: Line, i: number) {
+  const startNo = Number(line.startFen.split(" ")[5]);
+  const blackFirst = line.startFen.split(" ")[1] === "b";
+  return startNo + Math.floor((i + (blackFirst ? 1 : 0)) / 2);
 }
 
 /** The eval bar's input, built from stored results (the review needs no live engine). */
@@ -323,46 +365,6 @@ function barFromWhite(white: number) {
   return { score: Number.isFinite(cp) ? { cp } : { mate: white > 0.5 ? 1 : -1 }, depth: 0, best: null, final: true };
 }
 
-function PlayerRow({ game, side, accuracy }: { game: GameRecord; side: "w" | "b"; accuracy: StoredReview["accuracy"] }) {
-  const p = side === "w" ? game.white : game.black;
-  const acc = accuracy[side];
-  return (
-    <div className="player">
-      <span className={`swatch ${side === "w" ? "white" : "black"}`} />
-      <span className="name">{p.username}</span>
-      {p.rating && <span className="muted">({p.rating})</span>}
-      {acc !== null && <span className="acc-chip">{acc.toFixed(1)}</span>}
-    </div>
-  );
-}
-
-function LinePanel({ line, onStep, onResume, moveNo }: { line: Line; onStep: (i: number) => void; onResume: () => void; moveNo: number }) {
-  const startNo = Number(line.startFen.split(" ")[5]);
-  const blackFirst = line.startFen.split(" ")[1] === "b";
-  const current = line.index > 0 ? line.steps[line.index - 1] : null;
-  return (
-    <div className="line-panel" data-testid="line-panel">
-      <div className="row-between">
-        <strong>{line.title}</strong>
-        <button className="link" onClick={onResume}>Resume at move {Math.ceil(moveNo / 2)} →</button>
-      </div>
-      <div className="line-flow">
-        {line.steps.map((s, i) => {
-          const no = startNo + Math.floor((i + (blackFirst ? 1 : 0)) / 2);
-          const num = s.color === "w" ? `${no}.` : i === 0 ? `${no}…` : "";
-          return (
-            <button key={i} className={`line-chip${i + 1 === line.index ? " current" : ""}${s.idea ? " has-idea" : ""}`} onClick={() => onStep(i + 1)}>
-              {num && <span className="moveno">{num}</span>}{s.san}
-            </button>
-          );
-        })}
-      </div>
-      <p className="line-idea" aria-live="polite">
-        {current ? <><strong>{current.san}</strong>{current.idea ? `: ${current.idea}.` : ""}</> : <span className="muted">Tap ▶ to play the line move by move.</span>}
-      </p>
-    </div>
-  );
-}
 
 function Summary({ game, parsed, review, whiteValues, onStart }: {
   game: GameRecord; parsed: ParsedGame; review: StoredReview; whiteValues: number[]; onStart: (ply: number) => void;
