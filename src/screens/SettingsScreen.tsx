@@ -7,6 +7,7 @@ import { isMuted, setMuted } from "../lib/sound";
 import { syncNow, useSyncStatus, scheduler } from "../sync/useSync";
 import { backupFilename, BackupError, buildBackup, checkBackup, restoreBackup, summarize, type Backup } from "../lib/backup";
 import { saveFile } from "../lib/saveFile";
+import { isInstalled, useInstallOffer } from "../lib/install";
 import { reviewQueue } from "../review/queue";
 
 /** Remove a user's synced games and their reviews from this device. Pasted games stay. */
@@ -87,6 +88,8 @@ export function SettingsScreen() {
             : ""}
         </p>
       </div>
+
+      <InstallPanel />
 
       <BackupPanel />
 
@@ -198,6 +201,23 @@ function BackupPanel() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** In a browser: install the web app, or get the Android app. Hidden once installed. */
+function InstallPanel() {
+  const install = useInstallOffer();
+  if (isInstalled()) return null;
+  return (
+    <div className="panel">
+      <h3>Install the app</h3>
+      <p className="muted small">Installed, it opens like any app, works offline and is less likely to lose its data.</p>
+      <div className="row">
+        {install && <button className="primary" onClick={() => void install()}>Install app</button>}
+        <a className="button" href="https://github.com/Nyakito/Chess254/releases/latest/download/Chess254.apk">Android app (APK)</a>
+      </div>
+      {!install && <p className="muted small">In Chrome you can also choose ⋮ → Install app.</p>}
     </div>
   );
 }

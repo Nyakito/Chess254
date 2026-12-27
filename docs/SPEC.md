@@ -388,7 +388,7 @@ Finish, test and show me each phase before starting the next.
 5. **My mistakes:** puzzles from my games, with spaced repetition.
 6. **Openings:** browsing, learning lines and my openings. Built in v0.5.0.
 7. **Endgame and middlegame.** Built: seven endgame lessons, seven middlegame lessons with Play it out at eight levels, and themed puzzles for both.
-8. **Progress, offline use, installing on my phone, and the share target.** Then publish it, as described below.
+8. **Progress, offline use, installing on my phone, and the share target.** Then publish it, as described below. Built: Progress, export and import, share target (browser and Android), Install app button.
 
 ## Publishing on GitHub
 
@@ -406,23 +406,25 @@ This will be a pinned project, so it should look good to someone seeing it for t
 
 - Label tests run against a **fake engine** that returns recorded MultiPV results, so they're fast and give the same answer every time. A smaller, slower suite checks the recorded positions against real Stockfish.
 
-- [ ] Each label has at least one example position, including these:
+- [ ] Each label has at least one example position, including these. *All but Tricky are tested in `tests/unit/classify.test.ts`; Tricky isn't built yet (Phase 2b).*
   - Brilliant: a rook sacrifice that forces checkmate
   - Not Brilliant: a sacrifice that loses, and one played when already completely winning
   - Great: the only move that stops checkmate, with no sacrifice
   - Miss: the opponent hangs their queen and I play something else
   - Tricky: a quiet queen move that threatens checkmate
   - Not Tricky: a simple recapture, and a plain retreat
-- [ ] Scores are correct for both White's and Black's moves
-- [ ] Checkmate, stalemate, castling, en passant and promotion all work in review and puzzles
-- [ ] Puzzles start on the correct side, and other checkmates are accepted
-- [ ] New games appear after reopening the app, with no duplicates and no lost reviews
-- [ ] Sync works across a month change, and after the app has been closed for several weeks
-- [ ] Weekly stats match a hand-checked set of sample games, including games near midnight on Sunday
-- [ ] Rating change is right for a week with one game, and for a week with several time controls
-- [ ] Partly reviewed weeks show how many games were counted
-- [ ] An unknown username shows a clear message
-- [ ] A failed sync or missing internet shows a clear message, and pasted PGNs still work
-- [ ] Reviewing a 40-move game doesn't freeze the screen on my phone
-- [ ] Changing a threshold in the settings file re-labels a saved review without running the engine
-- [ ] A shared `.pgn` file and shared PGN text both open in review, and a shared link to someone else's game shows a clear message
+- [x] Scores are correct for both White's and Black's moves (`score.test.ts`, `classify.test.ts`)
+- [x] Checkmate, stalemate, castling, en passant and promotion all work in review and puzzles (`pgn.test.ts`, `puzzles.test.ts`)
+- [x] Puzzles start on the correct side, and other checkmates are accepted (`puzzles.test.ts`, `puzzles.spec.ts`)
+- [x] New games appear after reopening the app, with no duplicates and no lost reviews (`sync.test.ts`)
+- [x] Sync works across a month change, and after the app has been closed for several weeks (`sync.test.ts`)
+- [x] Weekly stats match a hand-checked set of sample games, including games near midnight on Sunday (`insights.test.ts`)
+- [x] Rating change is right for a week with one game, and for a week with several time controls (`insights.test.ts`)
+- [x] Partly reviewed weeks show how many games were counted (`insights.spec.ts`)
+- [x] An unknown username shows a clear message (`sync.test.ts`, `review.spec.ts`)
+- [x] A failed sync or missing internet shows a clear message, and pasted PGNs still work (`sync.test.ts`, the offline test in `review.spec.ts`)
+- [ ] Reviewing a 40-move game doesn't freeze the screen on my phone. *The engine runs in a Web Worker; still to confirm on the Redmi.*
+- [x] Changing a threshold in the settings file re-labels a saved review without running the engine (`classify.test.ts`)
+- [ ] A shared `.pgn` file and shared PGN text both open in review, and a shared link to someone else's game shows a clear message. *Text and links are tested in the browser (`share.spec.ts`); the Android share still needs a check on the phone.*
+- [x] Every endgame and middlegame lesson position is legal, and Stockfish agrees with its stated result (`lessons.test.ts`)
+- [x] Export, then import, gives back exactly the same data, and bad files are refused (`backup.test.ts`, `progress.spec.ts`)

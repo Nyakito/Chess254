@@ -49,9 +49,38 @@ Then learn from all your games together:
 - **Openings.** Seven starter openings with three main lines each and the idea behind them: the Italian, Queen's Gambit and London as White; the Caro-Kann, Sicilian, French and King's Indian as Black. Watch a line once, then play your side while the app plays the other. A wrong move goes back and the book move is shown, and lines come back with spaced repetition. Browse and search all of Lichess's 3,900 named lines and learn any of them. **My openings** shows what you play as White and as Black, your score in each, who leaves book first, and the move you usually play where you leave it.
 - **Endgames.** Seven lessons in order: king and queen mate, king and rook mate, opposition, king and pawn against king, the Lucena, the Philidor, and queen against pawn. Read a short lesson, then play it out against Stockfish at full strength. You pass by winning, or by holding the draw when the position is a draw. Take back a move or start again any time, and passed lessons get a tick. Plus endgame puzzles by type.
 - **Middlegame.** Seven short lessons in real positions from well-known openings: weak squares, outposts, open files, the isolated queen's pawn, bad pieces, king safety and when to trade. Squares and plans are marked on the board. Then **play it out** from that position as White or Black against Stockfish, from Beginner to full strength. Plus middlegame puzzles by theme.
+- **Progress.** A daily streak, your puzzle rating and your game accuracy over time, and your three weakest puzzle themes, each with a "Practise this" button. A theme counts as weak when you solve fewer of its puzzles than your rating predicts.
+- **Back up your data.** Export everything (games, reviews, ratings, lessons, openings) as one file, and import it on another phone.
+- **Share a game to the app.** Share a PGN or a `.pgn` file from the chess.com app, WhatsApp or a file manager, and it opens in review.
 - **Review in the background.** Review your latest games one after another, pause, and carry on later.
 
 Practice only: there are no live games and no matchmaking.
+
+## How it works
+
+Everything runs on the phone. The only network calls are to chess.com's public API, for your games and the club's ratings, and to this site, for puzzle files the first time they're used.
+
+```mermaid
+flowchart LR
+  CC[(chess.com<br>public API)] -- games, as PGN --> Sync
+  Share[Shared PGN<br>or .pgn file] --> Paste[Paste / open]
+  subgraph Phone [On the phone]
+    Sync[Sync] --> DB[(IndexedDB:<br>games, reviews, progress)]
+    Paste --> DB
+    DB --> Review[Review]
+    Review <-- positions / best lines --> SF[Stockfish<br>in a Web Worker]
+    Review --> DB
+    DB --> Insights[Patterns, time trouble,<br>weekly report, Progress]
+    Lessons[Puzzles, openings,<br>endgame and middlegame] <--> SF
+    Lessons --> DB
+    DB <--> Backup[Export / import<br>one JSON file]
+  end
+  Files[(Puzzle and opening files<br>bundled or cached)] --> Lessons
+```
+
+- **Sync** asks chess.com for new months of games when the app opens, at most once a minute, and never twice at the same time.
+- **Review** sends each position to Stockfish, which runs in a Web Worker so the screen never freezes. The raw engine results are stored, so changing a label threshold re-labels old reviews without running the engine again.
+- **One engine** is shared by the whole app. Searches queue up, and a game against the engine at a weaker level resets to full strength afterwards, so it can't weaken a review.
 
 ## Install
 
@@ -88,7 +117,8 @@ Pushing to `main` runs the tests and deploys to GitHub Pages. Pushing a tag such
 - **Lite Stockfish.** The single-threaded lite build is about 2 MB and needs no special server headers. It's weaker than full Stockfish, but still far stronger than any human, which is plenty for labelling moves.
 - **Close to chess.com, not identical.** The loss table follows chess.com's public description of its move classification. The cut-offs for the special labels are our own starting values, being tuned against real games. The Lichess openings list has a few thousand named lines, so "Book" ends a little earlier than on chess.com.
 - **Endgames judged by Stockfish's own score.** The app carries no endgame tablebases (they are far too big). A lesson's win counts as still on while Stockfish scores it at +2 or a forced mate for you, and a draw is held while it stays above −3 for at least 12 to 15 of your moves. A test checks every lesson position against Stockfish before it ships.
-- **Browser storage can be cleared.** The app asks the browser to keep its data, and an export option is planned.
+- **Browser storage can be cleared.** The app asks the browser to keep its data, and Settings can export everything as one file. Import replaces what's on the device instead of merging, so the result is always exactly the file.
+- **Updates on Android are manual.** The APK isn't in the Play Store, so a new version is installed by downloading it again. The web version updates itself.
 
 ## Credits
 

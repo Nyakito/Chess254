@@ -100,3 +100,20 @@ describe("picking puzzles", () => {
     expect((await pickPuzzle(meta, { rating: 1550, theme: "pin", seen: new Set(["b", "c"]) }))?.themes).toContain("pin");
   });
 });
+
+describe("special moves in puzzles", () => {
+  it("castling, en passant and promotion all play as puzzle moves", async () => {
+    const { playLine } = await import("../../src/review/explain");
+    // Black's ...d5 is the opponent's move; exd6 en passant is mine.
+    const ep: Puzzle = { id: "ep", fen: "4k3/3p4/8/4P3/8/8/8/4K3 b - - 0 1", moves: ["d7d5", "e5d6"], rating: 800, themes: [] };
+    expect(checkMove(ep, playLine(ep.fen, ["d7d5"])[0].fenAfter, 1, "e5d6")).toBe("right");
+    expect(playLine(ep.fen, ep.moves)[1].san).toBe("exd6");
+    // Castling queenside, listed as e1c1.
+    const castle: Puzzle = { id: "c", fen: "3k4/R7/1R6/8/8/8/8/R3K3 w Q - 0 1", moves: ["b6b7", "d8e8", "e1c1"], rating: 800, themes: [] };
+    const steps = playLine(castle.fen, castle.moves);
+    expect(steps.map((s) => s.san)).toEqual(["Rbb7", "Ke8", "O-O-O"]);
+    // A promotion that mates is accepted even if a different move is listed.
+    const promo: Puzzle = { id: "p", fen: "k7/4P3/1K6/8/8/8/8/8 b - - 0 1", moves: ["a8b8", "e7e8q"], rating: 800, themes: [] };
+    expect(checkMove(promo, playLine(promo.fen, ["a8b8"])[0].fenAfter, 1, "e7e8q")).toBe("right");
+  });
+});
