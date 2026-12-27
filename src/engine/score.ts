@@ -1,3 +1,6 @@
+import { REVIEW_SETTINGS } from "../review/settings";
+const WIN_K = REVIEW_SETTINGS.winK;
+
 /** An engine score: centipawns, or moves to mate (positive = the side it's measured for mates). */
 export type Score = { cp: number; mate?: undefined } | { mate: number; cp?: undefined };
 
@@ -18,7 +21,7 @@ export function toWhite(s: Score, turn: "w" | "b"): Score {
 export function winChance(s: Score): number {
   // "mate 0" means the side to move is already checkmated.
   if (s.mate !== undefined) return s.mate > 0 ? 1 : 0;
-  return 1 / (1 + Math.exp(-0.00368208 * s.cp));
+  return 1 / (1 + Math.exp(-WIN_K * s.cp));
 }
 
 /** Short text for an evaluation from White's view: "+0.34", "-1.20", "M3", "-M2". */
