@@ -1,5 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { EnginePlay } from "../components/EnginePlay";
 import { GameBoard } from "../components/GameBoard";
 import { Icon } from "../components/Icon";
@@ -10,6 +10,8 @@ import { buildLevels, FULL_STRENGTH, type Level } from "../engine/levels";
 import { ENDGAME_LESSONS, ENDGAME_THEMES, LESSONS_PASSED_KEY, type Lesson } from "../lessons/endgame";
 import { lessonFen, MIDDLEGAME_LESSONS, MIDDLEGAME_THEMES } from "../lessons/middlegame";
 import { navigate } from "../lib/router";
+import { COURSES } from "../openings/courses";
+import { lineMoves, moveLabels } from "../components/LineTrainer";
 import { themeName } from "../puzzles/puzzles";
 
 
@@ -160,6 +162,16 @@ export function MiddlegameScreen() {
           </li>
         ))}
       </ol>
+      <h3 className="section-title">Play on from an opening</h3>
+      <p className="muted small">Every line of the starter openings, played on into the middlegame against Stockfish.</p>
+      <div className="course-grid">
+        {COURSES.map((c) => (
+          <button key={c.id} className={`course-card side-${c.side}`} onClick={() => navigate(`middlegame/from/${c.id}`)}>
+            <strong>{c.title}</strong>
+            <span className="muted small">{c.lines.length} positions · as {sideName(c.side)}</span>
+          </button>
+        ))}
+      </div>
       <h3 className="section-title">Middlegame puzzles</h3>
       <div className="chips wrap">
         <button className="chip" onClick={() => navigate("puzzles/theme/middlegame")}>All middlegame</button>
@@ -205,16 +217,70 @@ function useLevels(): Level[] | null {
 /** Play a middlegame lesson's position against Stockfish at a chosen level. */
 export function PlayOutScreen({ id, side }: { id: string; side: "w" | "b" }) {
   const lesson = MIDDLEGAME_LESSONS.find((l) => l.id === id);
+  if (!lesson) return <p className="panel narrow">That lesson doesn't exist.</p>;
+  return (
+    <LevelPlay playKey={`${lesson.id}:${side}`} fen={lessonFen(lesson)} side={side}
+      head={<span><strong>{lesson.title}</strong> <span className="muted small">· you play {sideName(side)}</span></span>}
+      back={{ label: "Lesson", go: () => navigate(`middlegame/lesson/${lesson.id}`) }}
+      task={(name) => <><strong>{sideName(side)} to play it out</strong><p className="small">Use the plan from the lesson. Stockfish: {name}.</p></>} />
+  );
+}
+
+/** The lines of one starter opening, to play on from. */
+export function FromOpeningScreen({ courseId }: { courseId: string }) {
+  const course = COURSES.find((c) => c.id === courseId);
+  if (!course) return <p className="panel narrow">That opening isn't in the starter set.</p>;
+  return (
+    <section className="lessons-hub">
+      <h2 className="screen-title">{course.title}: play on</h2>
+      <p className="muted">Pick a line. The board starts where the line ends, and you play {sideName(course.side)} against Stockfish.</p>
+      <ol className="lesson-list">
+        {course.lines.map((l, i) => (
+          <li key={i}>
+            <button className="lesson-row" onClick={() => navigate(`middlegame/from/${course.id}/${i}`)}>
+              <span className="lesson-no" aria-hidden="true">{i + 1}</span>
+              <span className="menu-text">
+                <strong>{l.name.split(": ").slice(1).join(": ") || l.name}</strong>
+                <span className="muted small">{moveLabels(lineMoves(l.moves)).join(" ")}</span>
+              </span>
+              <span className="chev"><Icon name="arrow" /></span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** Play on from the end of a starter line, at a chosen level. */
+export function PlayFromScreen({ courseId, i }: { courseId: string; i: number }) {
+  const course = COURSES.find((c) => c.id === courseId);
+  const line = course?.lines[i];
+  if (!course || !line) return <p className="panel narrow">That line doesn't exist.</p>;
+  const steps = lineMoves(line.moves);
+  const next = course.lines[i + 1] ? { label: "Next line", go: () => navigate(`middlegame/from/${course.id}/${i + 1}`, true) } : undefined;
+  return (
+    <LevelPlay playKey={`${course.id}:${i}`} fen={steps[steps.length - 1].fenAfter} side={course.side}
+      head={<span><strong>{line.name}</strong> <span className="muted small">· you play {sideName(course.side)}</span></span>}
+      back={{ label: "Lines", go: () => navigate(`middlegame/from/${course.id}`) }} next={next}
+      task={(name) => <><strong>Play on as {sideName(course.side)}</strong><p className="small">{line.idea} Stockfish: {name}.</p></>} />
+  );
+}
+
+/** A free game from a position against Stockfish, with the level picker above the board. */
+function LevelPlay({ playKey, fen, side, head, back, task, next }: {
+  playKey: string; fen: string; side: "w" | "b"; head: ReactNode; back: { label: string; go: () => void };
+  task: (levelName: string) => ReactNode; next?: { label: string; go: () => void };
+}) {
   const levels = useLevels();
   const saved = useLiveQuery(async () => ((await db.kv.get(LEVEL_KEY))?.value as string | undefined) ?? "skill6", []);
-  if (!lesson) return <p className="panel narrow">That lesson doesn't exist.</p>;
   if (!levels || saved === undefined) return <div className="center muted"><span className="spinner" /></div>;
   const level = levels.find((l) => l.id === saved) ?? levels[Math.min(2, levels.length - 1)];
   return (
     <section className="lesson">
       <div className="row-between lesson-head">
-        <span><strong>{lesson.title}</strong> <span className="muted small">· you play {sideName(side)}</span></span>
-        <button className="link" onClick={() => navigate(`middlegame/lesson/${lesson.id}`)}>Lesson</button>
+        {head}
+        <button className="link" onClick={back.go}>{back.label}</button>
       </div>
       <div className="level-pick" role="radiogroup" aria-label="Stockfish level">
         <div className="chips wrap">
@@ -225,8 +291,8 @@ export function PlayOutScreen({ id, side }: { id: string; side: "w" | "b" }) {
         </div>
         <span className="muted small">{level.note}. Changing it applies from the next move.</span>
       </div>
-      <EnginePlay key={`${lesson.id}:${side}`} fen={lessonFen(lesson)} me={side} search={level.search}
-        task={<><strong>{sideName(side)} to play it out</strong><p className="small">Use the plan from the lesson. Stockfish: {level.name}.</p></>} />
+      <EnginePlay key={playKey} fen={fen} me={side} search={level.search} task={task(level.name)} />
+      {next && <button className="link" onClick={next.go}>{next.label} →</button>}
     </section>
   );
 }

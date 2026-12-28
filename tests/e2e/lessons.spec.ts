@@ -27,6 +27,8 @@ test("endgame lesson: read it, play against Stockfish, fail by hanging the queen
   await move(page, "a1", "e5");
   await expect(play(page)).toHaveAttribute("data-state", "failed", { timeout: 15_000 });
   await expect(play(page)).toContainText("The win has slipped away.");
+  // After a failure I can also carry on to the next position.
+  await expect(page.getByRole("button", { name: "Skip" })).toBeVisible();
   await page.getByRole("button", { name: "Take back" }).click();
   await expect(play(page)).toHaveAttribute("data-state", "playing");
   await expect(board(page)).toHaveAttribute("data-fen", /^8\/8\/3k4\/8\/8\/8\/8\/Q3K3 w/);
@@ -64,4 +66,17 @@ test("middlegame themed puzzles combine two themes", async ({ page }) => {
   await page.getByRole("button", { name: "Sacrifice" }).click();
   await expect(page.getByText("Middlegame: Sacrifice")).toBeVisible();
   await expect(page.getByTestId("puzzle")).toBeVisible({ timeout: 15_000 });
+});
+
+test("middlegame: play on from the end of an opening line", async ({ page }) => {
+  await page.goto("./#/middlegame");
+  await page.locator(".course-card", { hasText: "Italian Game" }).click();
+  await expect(page.locator(".lesson-row")).toHaveCount(8);
+  await page.locator(".lesson-row").first().click();
+  // The Giuoco Pianissimo ends with 9.h3, so Stockfish moves first for Black.
+  await expect(page.locator(".lesson-head")).toContainText("Giuoco Pianissimo, Main Line");
+  await expect(board(page)).toHaveAttribute("data-fen", / w /, { timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Resign" })).toBeEnabled();
+  await page.getByRole("button", { name: "Next line →" }).click();
+  await expect(page.locator(".lesson-head")).toContainText("Modern Bishop's Opening");
 });

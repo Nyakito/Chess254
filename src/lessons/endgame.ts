@@ -42,6 +42,14 @@ export const ENDGAME_LESSONS: Lesson[] = [
       fen: "8/8/3k4/8/8/8/8/Q3K3 w - - 0 1", side: "w", goal: { kind: "win", until: "mate" },
       task: "Checkmate the black king.",
       tip: "Fence the king in: put your queen a knight's move from it, then bring your king.",
+    }, {
+      fen: "8/8/8/4k3/8/8/8/K6Q w - - 0 1", side: "w", goal: { kind: "win", until: "mate" },
+      task: "Your king starts in the far corner. Checkmate the black king.",
+      tip: "Box the king in with the queen first; your king has a long walk, so start it early.",
+    }, {
+      fen: "q3k3/8/8/8/3K4/8/8/8 b - - 0 1", side: "b", goal: { kind: "win", until: "mate" },
+      task: "Now with Black. Checkmate the white king.",
+      tip: "The same method from the other side: queen a knight's move away, then bring your king.",
     }],
   },
   {
@@ -58,6 +66,14 @@ export const ENDGAME_LESSONS: Lesson[] = [
       fen: "8/8/8/3k4/8/8/8/R3K3 w - - 0 1", side: "w", goal: { kind: "win", until: "mate" },
       task: "Checkmate the black king.",
       tip: "Cut the king off with the rook, then bring your king up to face it.",
+    }, {
+      fen: "8/8/8/8/4k3/8/8/4K2R w - - 0 1", side: "w", goal: { kind: "win", until: "mate" },
+      task: "The black king is in the middle. Push it to an edge and mate it.",
+      tip: "Rook to the fourth row cuts the king off; bring your king up before you check.",
+    }, {
+      fen: "r3k3/8/8/8/8/3K4/8/8 b - - 0 1", side: "b", goal: { kind: "win", until: "mate" },
+      task: "Now with Black. Checkmate the white king.",
+      tip: "Cut the king off along a row with the rook, and walk your king down to face it.",
     }],
   },
   {
@@ -81,6 +97,16 @@ export const ENDGAME_LESSONS: Lesson[] = [
         task: "Black to move. Take the opposition and hold the draw.",
         tip: "Face the white king with one square between you, and stay in front of the pawn.",
       },
+      {
+        fen: "8/8/8/4k3/8/4K3/4P3/8 b - - 0 1", side: "w", goal: { kind: "win", until: "promote" },
+        task: "The kings already face each other, and Black must move. Keep the opposition and queen the pawn.",
+        tip: "Whichever way the black king steps, step your king forward on the other side.",
+      },
+      {
+        fen: "8/8/8/4k3/8/4K3/4P3/8 w - - 0 1", side: "b", goal: { kind: "draw", moves: 12 },
+        task: "Same position, but White must move. Keep the opposition and hold the draw.",
+        tip: "When the white king steps forward, face it again; when it steps aside, step back in front of the pawn.",
+      },
     ],
   },
   {
@@ -91,6 +117,7 @@ export const ENDGAME_LESSONS: Lesson[] = [
       "With a single pawn, the stronger side wins only if its king reaches one of the pawn's key squares. For a pawn that hasn't reached the middle of the board, they are the three squares two rows in front of it. For the e4 pawn here: d6, e6 and f6.",
       "Once your king stands on a key square, the pawn queens whatever the other side does. So the king leads and the pawn follows. Pushing the pawn too early is the usual way to throw the win away.",
       "The defender stands in front of the pawn and uses the opposition to keep the attacking king off the key squares. If the pawn is pushed all the way, the defending king should go straight back in front of it.",
+      "A rook's pawn is the exception. If the defending king reaches the corner in front of it, it can never be driven out, and the game is a draw however well the other side plays.",
     ],
     tasks: [
       {
@@ -102,6 +129,16 @@ export const ENDGAME_LESSONS: Lesson[] = [
         fen: "4k3/8/8/4K3/4P3/8/8/8 b - - 0 1", side: "b", goal: { kind: "draw", moves: 12 },
         task: "Same position, Black to move. Keep the king off the key squares.",
         tip: "Face the white king: ...Ke7 takes the opposition.",
+      },
+      {
+        fen: "8/4k3/8/8/4K3/8/4P3/8 w - - 0 1", side: "w", goal: { kind: "win", until: "promote" },
+        task: "Your king already stands on a key square of the e2 pawn (d4, e4 or f4). Queen the pawn.",
+        tip: "Keep the king in front of the pawn and use the opposition; push the pawn only when the king has made room.",
+      },
+      {
+        fen: "8/k7/8/8/8/1K6/P7/8 b - - 0 1", side: "b", goal: { kind: "draw", moves: 12 },
+        task: "A rook's pawn. Reach the corner in front of it and hold the draw.",
+        tip: "Head for a8 and stay near it; if White ever leaves you no move, check for stalemate.",
       },
     ],
   },
@@ -118,6 +155,14 @@ export const ENDGAME_LESSONS: Lesson[] = [
       fen: "1K6/1P1k4/8/8/8/8/r7/2R5 w - - 0 1", side: "w", goal: { kind: "win", until: "promote" },
       task: "White to move. Queen the pawn.",
       tip: "Rook to the fourth row first, then bring your king out.",
+    }, {
+      fen: "2K5/2P1k3/8/8/8/8/1r6/3R4 w - - 0 1", side: "w", goal: { kind: "win", until: "promote" },
+      task: "The same idea on the c-file. Queen the pawn.",
+      tip: "Rook up to the fourth row, king out towards it, then block the checks with the rook.",
+    }, {
+      fen: "2r5/R7/8/8/8/8/1p1K4/1k6 b - - 0 1", side: "b", goal: { kind: "win", until: "promote" },
+      task: "Now you are Black: the same bridge, seen from the other side. Queen the pawn.",
+      tip: "Rook to your fourth row first (...Rc5), then bring your king out.",
     }],
   },
   {
@@ -134,6 +179,10 @@ export const ENDGAME_LESSONS: Lesson[] = [
       fen: "4k3/7R/r7/4PK2/8/8/8/8 b - - 0 1", side: "b", goal: { kind: "draw", moves: 15 },
       task: "Black to move. Hold the draw.",
       tip: "Keep the rook on the sixth row until the pawn reaches it.",
+    }, {
+      fen: "8/8/8/8/4pk2/R7/7r/4K3 w - - 0 1", side: "w", goal: { kind: "draw", moves: 15 },
+      task: "Now you defend with White. Hold the draw.",
+      tip: "Keep the rook on your third row until the pawn reaches it, then check from behind.",
     }],
   },
   {
@@ -149,6 +198,14 @@ export const ENDGAME_LESSONS: Lesson[] = [
       fen: "8/8/8/8/8/8/3pk3/1Q5K w - - 0 1", side: "w", goal: { kind: "win", until: "noPawns" },
       task: "White to move. Win the pawn.",
       tip: "Check or pin until the king stands on d1, then bring your king one step closer.",
+    }, {
+      fen: "8/8/8/8/8/8/1pk5/6QK w - - 0 1", side: "w", goal: { kind: "win", until: "noPawns" },
+      task: "A pawn on the knight's file. Win it.",
+      tip: "Force the king in front of the pawn on b1, then bring your king one step closer each time.",
+    }, {
+      fen: "1q5k/3PK3/8/8/8/8/8/8 b - - 0 1", side: "b", goal: { kind: "win", until: "noPawns" },
+      task: "Now with Black: stop the white pawn and win it.",
+      tip: "Check, or pin, until the white king has to stand on d8; then bring your king one step closer.",
     }],
   },
 ];

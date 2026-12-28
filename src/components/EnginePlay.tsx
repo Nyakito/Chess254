@@ -201,6 +201,7 @@ export function EnginePlay({ fen, me, search, goal, task, onPassed, marks, arrow
           <>
             <button onClick={takeBack} disabled={!myMoves}>Take back</button>
             <button className="primary" onClick={restart}>Start again</button>
+            {next && verdict.state === "failed" && <button onClick={next.go}>Skip</button>}
           </>
         ) : (
           <>

@@ -375,8 +375,8 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
 .hero-badge { position: relative; width: 84px; height: 84px; flex: none; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45)); }
 .chev { color: var(--muted); display: grid; }
 
-.today-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; text-align: left; background: #158f8a; color: #fff; box-shadow: 0 -3px 0 rgba(0, 0, 0, 0.2) inset, var(--shadow); }
-.today-card:hover:not(:disabled) { background: #179c96; }
+.today-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; text-align: left; background: #0f6f6b; color: #fff; box-shadow: 0 -3px 0 rgba(0, 0, 0, 0.2) inset, var(--shadow); }
+.today-card:hover:not(:disabled) { background: #127c77; }
 .today-card .menu-text strong { font-size: 1.02rem; }
 .today-icon { width: 44px; height: 44px; border-radius: 12px; background: rgba(255, 255, 255, 0.18); display: grid; place-items: center; flex: none; }
 .today-go { margin-left: auto; font-weight: 800; background: #fff; color: #13807b; padding: 8px 14px; border-radius: 99px; }

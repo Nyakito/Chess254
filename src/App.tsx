@@ -19,7 +19,7 @@ import { TimeScreen } from "./screens/TimeScreen";
 import { WeeklyScreen } from "./screens/WeeklyScreen";
 import { PuzzleRunScreen, PuzzlesScreen, RushScreen } from "./screens/PuzzlesScreen";
 import { ProgressScreen } from "./screens/ProgressScreen";
-import { EndgameLessonScreen, EndgameScreen, MiddlegameLessonScreen, MiddlegameScreen, PlayOutScreen } from "./screens/LessonsScreen";
+import { EndgameLessonScreen, EndgameScreen, MiddlegameLessonScreen, MiddlegameScreen, PlayOutScreen, PlayFromScreen, FromOpeningScreen } from "./screens/LessonsScreen";
 import { BrowseScreen, CourseScreen, LearnScreen, LineScreen, MyOpeningsScreen, FamilyScreen, OpeningsScreen, TrainScreen } from "./screens/OpeningsScreen";
 
 export function App() {
@@ -58,6 +58,8 @@ export function App() {
     case "middlegame":
       screen = route[1] === "lesson" ? <MiddlegameLessonScreen key={route[2]} id={route[2] ?? ""} />
         : route[1] === "play" ? <PlayOutScreen key={route.slice(2).join("/")} id={route[2] ?? ""} side={route[3] === "b" ? "b" : "w"} />
+        : route[1] === "from" && route[3] !== undefined ? <PlayFromScreen key={route.slice(2).join("/")} courseId={route[2] ?? ""} i={Number(route[3]) || 0} />
+        : route[1] === "from" ? <FromOpeningScreen key={route[2]} courseId={route[2] ?? ""} />
         : <MiddlegameScreen />;
       break;
     case "progress": screen = <ProgressScreen />; break;
