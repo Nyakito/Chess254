@@ -4,7 +4,8 @@ import { parseGame } from "../../src/lib/pgn";
 import { buildReview, refreshReview } from "../../src/review/analyse";
 import { classifyMoves, gameAccuracy, moveAccuracy } from "../../src/review/classify";
 import { REVIEW_SETTINGS } from "../../src/review/settings";
-import type { PositionAnalysis } from "../../src/review/types";
+import type { MoveCheck, PositionAnalysis } from "../../src/review/types";
+import { isPlainRetreat } from "../../src/review/tricky";
 
 /** A recorded engine result: [best move, score, second move, score], scored for the side to move. */
 type Rec = [string, Score, string?, Score?] | [];
@@ -150,5 +151,77 @@ describe("Brilliant and Great (positions checked against Stockfish 19 lite at 20
       ["b1c3", { cp: 40 }],
     ]) });
     expect(m[3].label).toBe("best");
+  });
+});
+
+describe("Tricky (recorded engine results)", () => {
+  // After 1.e4 e5 2.Bc4 Nc6, 3.Qh5 is a quiet queen move that threatens Qxf7#.
+  const FEN = "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/8/PPPP1PPP/RNBQK1NR w KQkq - 2 3";
+  const line = (uci: string, score: Score) => ({ pv: [uci], score, depth: 20 });
+  const tricky: MoveCheck = {
+    replies: [line("g7g6", { cp: -10 }), line("g8f6", { mate: -1 })], // only ...g6 (or ...Qe7) holds
+    threat: [line("h5f7", { mate: 1 })], // if Black passed: Qxf7 mate
+    bestThreat: [line("f3e5", { cp: 60 })], // Nf3 threatens nothing much
+    shallow: { depth: 1, moves: ["g1f3", "b1c3", "d2d3"] },
+  };
+  const one = (check?: MoveCheck, fen = FEN, san = "Qh5") => {
+    const g = parseGame(`[SetUp "1"]\n[FEN "${fen}"]\n\n${fen.split(" ")[1] === "b" ? "1..." : "1."} ${san} *`);
+    const ps = positions(fensOf(g), [["g1f3", { cp: 40 }, "b1c3", { cp: 35 }], ["g7g6", { cp: -10 }]]);
+    if (check) ps[0].check = check;
+    return classifyMoves({ plies: g.plies, positions: ps, bookPlies: 0 })[0];
+  };
+
+  it("Tricky: a quiet queen move that threatens checkmate, with only one good reply", () => {
+    const m = one(tricky);
+    expect(m.loss).toBeGreaterThan(0.02);
+    expect(m.label).toBe("tricky");
+  });
+  it("not without the extra searches (reviews saved before they existed)", () => {
+    expect(one(undefined).label).toBe("good");
+  });
+  it("not when a shallow search finds it, so most players would", () => {
+    expect(one({ ...tricky, shallow: { depth: 1, moves: ["d1h5", "g1f3", "b1c3"] } }).label).toBe("good");
+  });
+  it("not when the opponent has two good replies", () => {
+    expect(one({ ...tricky, replies: [line("g7g6", { cp: -10 }), line("d8e7", { cp: -20 })] }).label).toBe("good");
+  });
+  it("not when it threatens nothing", () => {
+    expect(one({ ...tricky, threat: [line("h5e5", { cp: 30 })] }).label).toBe("good");
+  });
+  it("not when the engine's best move makes the same kind of threat", () => {
+    expect(one({ ...tricky, bestThreat: [line("c4f7", { mate: 2 })] }).label).toBe("good");
+  });
+  it("not when the deeper re-check says the move is worse than that", () => {
+    expect(one({ ...tricky, deep: [line("g1f3", { cp: 40 }), line("b1c3", { cp: 35 })], replies: [line("g7g6", { cp: 120 }), line("g8f6", { mate: -1 })] }).label).toBe("good");
+  });
+  it("Not Tricky: a simple recapture", () => {
+    const g = parseGame("1. e4 d5 2. exd5 Qxd5 *");
+    const ps = positions(fensOf(g), [
+      ["e2e4", { cp: 30 }], ["d7d5", { cp: -40 }], ["e4d5", { cp: 60 }],
+      ["g8f6", { cp: -40 }, "c7c6", { cp: -50 }], ["b1c3", { cp: 70 }],
+    ]);
+    ps[3].check = { ...tricky, threat: [line("d5g2", { cp: 900 })] };
+    expect(classifyMoves({ plies: g.plies, positions: ps, bookPlies: 0 })[3].label).not.toBe("tricky");
+  });
+  it("Not Tricky: a plain retreat of an attacked piece", () => {
+    // 1.Nf3 e5 2.Nc3 e4: the f3 knight is attacked. Going back to g1 is a retreat; Nd4 is not.
+    const fen = "rnbqkbnr/pppp1ppp/8/8/4p3/2N2N2/PPPPPPPP/R1BQKB1R w KQkq - 0 3";
+    expect(isPlainRetreat(fen, "f3g1")).toBe(true);
+    expect(isPlainRetreat(fen, "f3d4")).toBe(false);
+    expect(isPlainRetreat(fen, "c3b1")).toBe(false); // not attacked
+  });
+});
+
+describe("the re-check at five times the nodes", () => {
+  const SAC = "1q4rk/6p1/4N2p/8/8/7R/5PP1/6KR w - - 0 1";
+  it("keeps a Brilliant only if the deeper search agrees", () => {
+    const g = parseGame(`[SetUp "1"]\n[FEN "${SAC}"]\n\n1. Rxh6+ *`);
+    const ps = positions(fensOf(g), [["h3h6", { mate: 2 }, "h3g3", { cp: -27 }], ["g7h6", { mate: -1 }]]);
+    const label = () => classifyMoves({ plies: g.plies, positions: ps, bookPlies: 0 })[0].label;
+    ps[0].check = { deep: [{ pv: ["h3h6"], score: { mate: 2 }, depth: 30 }, { pv: ["h3g3"], score: { cp: -27 }, depth: 30 }] };
+    expect(label()).toBe("brilliant");
+    // Deeper, the sacrifice turns out to lose: no Brilliant.
+    ps[0].check = { deep: [{ pv: ["h3g3"], score: { cp: -20 }, depth: 30 }, { pv: ["h3e3"], score: { cp: -30 }, depth: 30 }], replies: [{ pv: ["g7h6"], score: { cp: 500 }, depth: 30 }] };
+    expect(label()).not.toBe("brilliant");
   });
 });

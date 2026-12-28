@@ -383,7 +383,7 @@ Finish, test and show me each phase before starting the next.
 2. **Game review**, in two parts:
    - **2a:** automatic chess.com sync and the game list, openings data (needed for the Book label and opening names), the basic labels (Forced, Book, Best, Miss and the loss table), badges, accuracy and the graph, with raw engine results stored.
    - **2b:** Brilliant, Great and Tricky, the re-check at five times the nodes, explanations and retry. Then compare 5 to 10 games with their chess.com reviews together with me, and tune the settings file.
-3. **Weekly stats.** Leave out puzzle and practice numbers until those features exist. Built in v0.3.0 together with mistake patterns, time trouble, the weekly card and Community. Phase 2b's Brilliant and Great are built; Tricky, the five-times re-check and Retry are still to do.
+3. **Weekly stats.** Leave out puzzle and practice numbers until those features exist. Built in v0.3.0 together with mistake patterns, time trouble, the weekly card and Community. Phase 2b's Brilliant, Great, Tricky, the five-times re-check and Retry are built (v0.9.0); tuning against chess.com reviews is still to do, together with me.
 4. **Puzzles:** the data script, rated and themed modes, and rush. Built in v0.4.0.
 5. **My mistakes:** puzzles from my games, with spaced repetition.
 6. **Openings:** browsing, learning lines and my openings. Built in v0.5.0.
@@ -406,7 +406,7 @@ This will be a pinned project, so it should look good to someone seeing it for t
 
 - Label tests run against a **fake engine** that returns recorded MultiPV results, so they're fast and give the same answer every time. A smaller, slower suite checks the recorded positions against real Stockfish.
 
-- [ ] Each label has at least one example position, including these. *All but Tricky are tested in `tests/unit/classify.test.ts`; Tricky isn't built yet (Phase 2b).*
+- [x] Each label has at least one example position, including these (`tests/unit/classify.test.ts`; the re-check with real Stockfish in `tests/unit/recheck.test.ts`).
   - Brilliant: a rook sacrifice that forces checkmate
   - Not Brilliant: a sacrifice that loses, and one played when already completely winning
   - Great: the only move that stops checkmate, with no sacrifice

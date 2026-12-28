@@ -3,7 +3,7 @@ import { db, type GameRecord } from "../db";
 import { getEngine } from "../engine/engine";
 import { parseGame, type ParsedGame } from "../lib/pgn";
 import { keepAwake } from "../lib/wakeLock";
-import { analysePositions, bookPliesOf, buildReview, needsNewAnalysis, refreshReview } from "./analyse";
+import { addChecks, analysePositions, bookPliesOf, buildReview, needsNewAnalysis, refreshReview } from "./analyse";
 import { loadOpenings, type OpeningIndex } from "./openings";
 import { REVIEW_SETTINGS } from "./settings";
 import type { PositionAnalysis, StoredReview } from "./types";
@@ -29,6 +29,7 @@ export function useReview(gameId: string, autoStart = true): ReviewState & { sta
   const [state, setState] = useState<ReviewState>({ kind: "loading" });
   const ctrl = useRef<AbortController | null>(null);
   const base = useRef<{ game: GameRecord; parsed: ParsedGame } | null>(null);
+  const upgrade = useRef<AbortController | null>(null);
 
   const start = useCallback(async () => {
     const b = base.current;
@@ -98,6 +99,19 @@ export function useReview(gameId: string, autoStart = true): ReviewState & { sta
         const fresh = refreshReview(saved, parsed, await openingsOrNull());
         if (fresh !== saved) await db.reviews.put(fresh);
         if (alive) setState({ kind: "ready", game, parsed, review: fresh });
+        // Reviews saved before the extra searches existed get them now, in the background.
+        if (!fresh.checked) {
+          const c = new AbortController();
+          upgrade.current = c;
+          const engine = getEngine();
+          await engine.ready;
+          const openings = await openingsOrNull();
+          const positions = fresh.positions.map((p) => ({ ...p }));
+          if (!(await addChecks(engine, parsed, positions, { bookPlies: bookPliesOf(parsed, openings), signal: c.signal })) || !alive) return;
+          const checked = buildReview(fresh.gameId, parsed, positions, { engine: fresh.engine, nodes: fresh.nodes, createdAt: fresh.createdAt, durationMs: fresh.durationMs, checked: true }, openings);
+          await db.reviews.put(checked);
+          if (alive) setState({ kind: "ready", game, parsed, review: checked });
+        }
         return;
       }
       setState({ kind: "idle", game, parsed });
@@ -105,6 +119,7 @@ export function useReview(gameId: string, autoStart = true): ReviewState & { sta
     })();
     return () => {
       alive = false;
+      upgrade.current?.abort();
       ctrl.current?.abort();
       ctrl.current = null;
     };

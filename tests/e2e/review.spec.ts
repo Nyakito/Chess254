@@ -209,3 +209,31 @@ test("try a move the game didn't play, and Stockfish answers it", async ({ page 
   await expect(page.getByTestId("line-panel")).toHaveCount(0);
   await expect(page.locator(".move.current")).toContainText("e5");
 });
+
+test("Retry a blunder: the game's move is refused, a good move is found", async ({ page }) => {
+  await page.goto("./#/paste");
+  await page.getByLabel("PGN").fill('[White "A"]\n[Black "B"]\n\n1. e4 e5 2. Nf3 Qh4 3. d3 Nc6 *');
+  await page.getByRole("button", { name: "Review game" }).click();
+  await page.getByRole("button", { name: "B", exact: true }).click();
+  await page.getByRole("button", { name: "Start review" }).click({ timeout: 60_000 });
+  const retry = page.getByRole("button", { name: "Retry this move" });
+  await expect(retry).toBeDisabled(); // 1.e4 is fine
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Next move" }).click();
+  await expect(page.getByTestId("explanation")).toContainText("Qh4 is a blunder");
+  await retry.click();
+  const panel = page.getByTestId("retry-panel");
+  await expect(panel).toContainText("find a better move than Qh4");
+  const board = page.getByTestId("board");
+  await expect(board).toHaveAttribute("data-fen", /^rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/5N2/);
+  // The game's own move again is refused.
+  await board.locator('[data-square="d8"]').click();
+  await board.locator('[data-square="h4"]').click();
+  await expect(panel).toContainText("is the move from the game");
+  await expect(board).not.toHaveClass(/wrong-move/);
+  // ...Nc6 defends e5: a good move.
+  await board.locator('[data-square="b8"]').click();
+  await board.locator('[data-square="c6"]').click();
+  await expect(panel.locator(".retry-found")).toContainText("Nc6", { timeout: 8000 });
+  await page.getByRole("button", { name: "Back to the game" }).click();
+  await expect(page.getByTestId("explanation")).toContainText("Qh4 is a blunder");
+});

@@ -143,6 +143,9 @@ type Line = {
   try?: { values: number[]; thinking: boolean; verdict: string | null };
 };
 
+/** Retry state: the board shown, tries so far, and what was said about the last try. */
+type Retry = { fen: string; tries: number; status: "ask" | "thinking" | "found"; msg: string | null };
+
 /** How long Stockfish thinks before it answers a move tried in a review. */
 const TRY_REPLY_MS = 350;
 
@@ -173,6 +176,8 @@ function ReviewView({ game, parsed, review, startPly }: { game: GameRecord; pars
   const [mode, setMode] = useState<"summary" | "moves">(opensAt !== null ? "moves" : "summary");
   const [ply, setPly] = useState(opensAt ?? 0);
   const [line, setLine] = useState<Line | null>(null);
+  /** Retry: back to the position before a slip, to find a better move myself. */
+  const [retry, setRetry] = useState<Retry | null>(null);
   const [orientation, setOrientation] = useState<"white" | "black">(game.userColor === "b" ? "black" : "white");
   const n = parsed.plies.length;
 
@@ -194,6 +199,7 @@ function ReviewView({ game, parsed, review, startPly }: { game: GameRecord; pars
       playMove(m.san.includes("#") ? "end" : m.san.includes("+") ? "check" : m.flags.capture ? "capture" : "move");
     }
     setLine(null);
+    setRetry(null);
     setPly(t);
   }, [n, ply, parsed]);
 
@@ -282,6 +288,58 @@ function ReviewView({ game, parsed, review, startPly }: { game: GameRecord; pars
     return () => reviewQueue.release();
   }, [trying]);
 
+  function startRetry() {
+    if (!before) return;
+    setLine(null);
+    setRetry({ fen: before.fen, tries: 0, status: "ask", msg: null });
+  }
+
+  // A tried move is judged by the stored engine lines when it's one of them, else by a quick search.
+  const onRetryMove = useCallback((uci: string): boolean | "wrong" => {
+    if (!retry || !before || !move || !result || retry.status === "thinking" || retry.status === "found") return false;
+    const step = playLine(before.fen, [uci])[0];
+    if (!step) return false;
+    if (uci.slice(0, 4) === move.uci.slice(0, 4)) {
+      setRetry({ ...retry, tries: retry.tries + 1, status: "ask", msg: `${move.san} is the move from the game. Look for a better one.` });
+      return "wrong";
+    }
+    moveSound(step);
+    const known = before.lines.find((l) => l.pv[0] === uci);
+    if (known) {
+      judgeRetry(step, winChance(known.score));
+      return true;
+    }
+    const end = new Chess(step.fenAfter);
+    if (end.isGameOver()) {
+      judgeRetry(step, end.isCheckmate() ? 1 : 0.5);
+      return true;
+    }
+    setRetry({ ...retry, fen: step.fenAfter, status: "thinking", msg: null });
+    void getEngine().analyse(step.fenAfter, { movetime: TRY_REPLY_MS, multipv: 1 }).then((res) => {
+      const sc = res.lines[0]?.score;
+      judgeRetry(step, sc ? 1 - winChance(sc) : result.after);
+    });
+    return true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [retry, before, move, result]);
+
+  /** `value`: the mover's chance after the tried move. */
+  function judgeRetry(step: LineStep, value: number) {
+    if (!result || !before || !move) return;
+    const loss = Math.max(0, result.before - value);
+    const l = REVIEW_SETTINGS.loss;
+    setRetry((r) => {
+      if (!r) return r;
+      if (loss <= l.good) {
+        return { ...r, fen: step.fenAfter, status: "found", tries: r.tries + 1,
+          msg: loss <= l.excellent ? `${step.san}! That's as good as the best move.` : `${step.san} is a good move, much better than ${move.san}.` };
+      }
+      const better = value > result.after + 0.02;
+      return { ...r, fen: before.fen, status: "ask", tries: r.tries + 1,
+        msg: better ? `${step.san} is better than ${move.san}, but there's still more. Try again.` : `${step.san} isn't better. Try again.` };
+    });
+  }
+
   const toggleLinePlay = () => setLine((l) => l && ({ ...l, playing: !l.playing, index: !l.playing && l.index === l.steps.length ? 0 : l.index }));
 
   useEffect(() => {
@@ -294,7 +352,7 @@ function ReviewView({ game, parsed, review, startPly }: { game: GameRecord; pars
       const map: Record<string, () => void> = {
         ArrowLeft: () => step(cur - 1), ArrowRight: () => step(cur + 1),
         Home: () => step(0), End: () => step(max),
-        Escape: () => setLine(null),
+        Escape: () => { setLine(null); setRetry(null); },
       };
       if (map[e.key]) { e.preventDefault(); map[e.key](); }
     };
@@ -303,6 +361,7 @@ function ReviewView({ game, parsed, review, startPly }: { game: GameRecord; pars
   }, [mode, line, ply, n, go, stepLine]);
 
   const sentence = move && result && before ? explainMove(move, result, before, after) : null;
+  const retrying = !!retry;
 
   // Arrows: green for the best move, up to two other good moves in blue. Never more than three.
   const alts = useMemo(
@@ -311,6 +370,7 @@ function ReviewView({ game, parsed, review, startPly }: { game: GameRecord; pars
   );
 
   const arrows: BoardArrow[] = useMemo(() => {
+    if (retrying) return [];
     // Inside a line: one arrow for the line's next move, so it's clear what comes next.
     if (line) {
       const next = line.steps[line.index];
@@ -322,7 +382,7 @@ function ReviewView({ game, parsed, review, startPly }: { game: GameRecord; pars
     if (best) out.push({ from: best.from, to: best.to, color: ARROW_BEST });
     for (const a of alts) out.push({ from: a.steps[0].from, to: a.steps[0].to, color: ARROW_ALT });
     return out.slice(0, 3);
-  }, [line, before, result, alts]);
+  }, [line, before, result, alts, retrying]);
 
   function openBestLine() {
     if (!before?.lines[0]) return;
@@ -351,9 +411,9 @@ function ReviewView({ game, parsed, review, startPly }: { game: GameRecord; pars
     );
   }
 
-  const fen = line ? (line.index === 0 ? line.startFen : line.steps[line.index - 1].fenAfter) : after.fen;
+  const fen = retry ? retry.fen : line ? (line.index === 0 ? line.startFen : line.steps[line.index - 1].fenAfter) : after.fen;
   const lineStep = line && line.index > 0 ? line.steps[line.index - 1] : null;
-  const lastMove = line ? (lineStep ? { from: lineStep.from, to: lineStep.to } : null)
+  const lastMove = retry ? null : line ? (lineStep ? { from: lineStep.from, to: lineStep.to } : null)
     : move && result ? { from: move.from, to: move.to, label: result.label } : null;
   const barValue = line ? line.whiteAt(line.index) : whiteValues[ply];
 
@@ -364,7 +424,20 @@ function ReviewView({ game, parsed, review, startPly }: { game: GameRecord; pars
     <div className="review" data-testid="review">
       {/* 1. Explanation on top, like a coach's note above the board. */}
       <div className="review-top">
-        {line ? (
+        {retry && move ? (
+          <div className="explain retry-card" data-testid="retry-panel">
+            <div className="explain-head">
+              <strong>Retry: find a better move than {move.san}</strong>
+              {retry.tries > 0 && <span className="eval-chip">Try {retry.tries}</span>}
+            </div>
+            <p aria-live="polite" className={retry.status === "found" ? "retry-found" : ""}>
+              {retry.status === "thinking" ? <><span className="spinner" /> Checking your move…</> : retry.msg ?? "Play the move you think is best."}
+            </p>
+            <div className="row">
+              {retry.status === "found" ? <button onClick={() => setRetry(null)}>Back to the game</button> : <button onClick={() => { setRetry(null); openBestLine(); }}>Show the best move</button>}
+            </div>
+          </div>
+        ) : line ? (
           <div className="explain line-card" data-testid="line-panel">
             <div className="explain-head">
               <strong>{line.title}</strong>
@@ -422,7 +495,7 @@ function ReviewView({ game, parsed, review, startPly }: { game: GameRecord; pars
         <div className="board-wrap">
           <EvalBar ev={bar} orientation={orientation} />
           <GameBoard id="review" fen={fen} orientation={orientation} lastMove={lastMove} arrows={arrows}
-            onMove={line?.try?.thinking ? undefined : onBoardMove} />
+            onMove={retry ? (retry.status === "ask" ? onRetryMove : undefined) : line?.try?.thinking ? undefined : onBoardMove} />
         </div>
         <BoardPlayer game={game} side={orientation === "white" ? "w" : "b"} accuracy={review.accuracy[orientation === "white" ? "w" : "b"]} />
       </div>
@@ -448,8 +521,8 @@ function ReviewView({ game, parsed, review, startPly }: { game: GameRecord; pars
 
       {/* 4. Actions within thumb reach, with a big Next. */}
       <div className="review-actions" role="toolbar" aria-label="Review actions">
-        {line ? (
-          <button className="action" onClick={() => setLine(null)}>
+        {line || retry ? (
+          <button className="action" onClick={() => { setLine(null); setRetry(null); }}>
             <ActionIcon d="M11 5 4 12l7 7M4 12h16" />Resume
           </button>
         ) : (
@@ -462,6 +535,10 @@ function ReviewView({ game, parsed, review, startPly }: { game: GameRecord; pars
             </button>
           </>
         )}
+        <button className={`action${result && SHOW_LINE_FOR.has(result.label) && !retry ? " hot" : ""}`} onClick={startRetry}
+          disabled={!result || !SHOW_LINE_FOR.has(result.label) || !!retry || !!line} aria-label="Retry this move">
+          <ActionIcon d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" />Retry
+        </button>
         <button className="action" onClick={() => setOrientation((o) => (o === "white" ? "black" : "white"))} aria-label="Flip board">
           <ActionIcon d="M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4" />Flip
         </button>

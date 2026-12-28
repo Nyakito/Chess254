@@ -4,7 +4,9 @@ import type { ParsedGame } from "../lib/pgn";
 import { classifyMoves, gameAccuracy } from "./classify";
 import { bookInfo, type OpeningIndex } from "./openings";
 import { REVIEW_SETTINGS, type ReviewSettings } from "./settings";
-import type { PositionAnalysis, StoredReview } from "./types";
+import type { MoveCheck, PositionAnalysis, StoredLine, StoredReview } from "./types";
+import { isPlainRetreat, nullMoveFen, shallowDepthFor } from "./tricky";
+import type { PvLine } from "../engine/uci";
 
 export interface AnalyseOptions {
   nodes?: number;
@@ -52,24 +54,84 @@ export async function analysePositions(engine: Engine, game: ParsedGame, opts: A
     }
     opts.onProgress?.(i + 1, fens.length, out.slice());
   }
+  if (!(await addChecks(engine, game, out, { bookPlies: opts.bookPlies ?? 0, signal: opts.signal }))) return null;
   return out;
 }
+
+const store = (lines: PvLine[]): StoredLine[] => lines.map((l) => ({ score: l.score, pv: l.pv.slice(0, 16), depth: l.depth }));
+
+function ratingsOf(game: ParsedGame) {
+  const elo = (k: string) => (Number(game.headers[k]) > 0 ? Number(game.headers[k]) : undefined);
+  return { w: elo("WhiteElo"), b: elo("BlackElo") };
+}
+
+/**
+ * The extra searches, only for moves that might be Brilliant, Great or Tricky (a handful per
+ * game): the position again at five times the nodes, the opponent's replies, and for Tricky what
+ * the move threatens and whether a very shallow search finds it. Stored on the positions, so
+ * labels stay a pure function of stored results. Returns false if cancelled.
+ */
+export async function addChecks(engine: Engine, game: ParsedGame, positions: PositionAnalysis[], opts: { bookPlies: number; signal?: AbortSignal }, s: ReviewSettings = REVIEW_SETTINGS): Promise<boolean> {
+  const ratings = ratingsOf(game);
+  const prelim = classifyMoves({ plies: game.plies, positions, bookPlies: opts.bookPlies, ratings }, s);
+  const deepNodes = s.engine.nodes * s.recheckFactor;
+  const t = s.tricky;
+  for (const [i, m] of prelim.entries()) {
+    const ply = game.plies[i], pos = positions[i];
+    if (pos.check || !pos.lines.length) continue;
+    const prev = game.plies[i - 1];
+    const recapture = !!prev && prev.flags.capture && ply.flags.capture && prev.to === ply.to;
+    const special = m.label === "brilliant" || m.label === "great";
+    const maybeTricky = (m.label === "good" || m.label === "inaccuracy") && m.loss > t.minLoss && m.loss <= t.maxLoss
+      && !recapture && !isPlainRetreat(ply.fenBefore, ply.uci);
+    if (!special && !maybeTricky) continue;
+    const search = async (fen: string, o: { nodes?: number; depth?: number; multipv: number }) => {
+      const r = await engine.analyse(fen, { ...o, signal: opts.signal });
+      if (r.cancelled) throw new Cancelled();
+      return store(r.lines);
+    };
+    const check: MoveCheck = {};
+    try {
+      if (maybeTricky) {
+        const depth = shallowDepthFor(ratings[ply.color] ?? s.defaultRating, t);
+        check.shallow = { depth, moves: (await search(pos.fen, { depth, multipv: 3 })).map((l) => l.pv[0]) };
+        // A move a shallow search finds can't be Tricky: no need to look further.
+        if (check.shallow.moves.includes(ply.uci)) { pos.check = check; continue; }
+        const threatFen = nullMoveFen(ply.fenAfter);
+        if (threatFen) check.threat = await search(threatFen, { nodes: s.engine.nodes, multipv: 1 });
+        const best = pos.lines[0].pv[0];
+        const c = new Chess(pos.fen);
+        const bestFen = (() => { try { c.move({ from: best.slice(0, 2), to: best.slice(2, 4), promotion: best[4] }); return nullMoveFen(c.fen()); } catch { return null; } })();
+        if (bestFen) check.bestThreat = await search(bestFen, { nodes: s.engine.nodes, multipv: 1 });
+      }
+      check.deep = await search(pos.fen, { nodes: deepNodes, multipv: 2 });
+      if (!new Chess(ply.fenAfter).isGameOver()) check.replies = await search(ply.fenAfter, { nodes: deepNodes, multipv: 2 });
+    } catch (e) {
+      if (e instanceof Cancelled) return false;
+      throw e;
+    }
+    pos.check = check;
+  }
+  return true;
+}
+
+class Cancelled extends Error {}
 
 /** Labels and accuracy from stored engine results. Cheap: no engine involved. */
 export function buildReview(
   gameId: string,
   game: ParsedGame,
   positions: PositionAnalysis[],
-  meta: { engine: string; nodes: number; createdAt: number; durationMs?: number },
+  meta: { engine: string; nodes: number; createdAt: number; durationMs?: number; checked?: boolean },
   openings: OpeningIndex | null,
   settings: ReviewSettings = REVIEW_SETTINGS,
 ): StoredReview {
   const bookPlies = openings ? bookInfo(openings, game.plies.map((p) => p.fenAfter)).bookPlies : 0;
-  const elo = (k: string) => (Number(game.headers[k]) > 0 ? Number(game.headers[k]) : undefined);
-  const ratings = { w: elo("WhiteElo"), b: elo("BlackElo") };
+  const ratings = ratingsOf(game);
   const moves = classifyMoves({ plies: game.plies, positions, bookPlies, ratings }, settings);
   return {
     gameId,
+    checked: true,
     ...meta,
     positions,
     settingsVersion: settings.version,
@@ -87,5 +149,5 @@ export function needsNewAnalysis(r: StoredReview, settings: ReviewSettings = REV
 /** Re-label a saved review if the settings changed since it was made. */
 export function refreshReview(r: StoredReview, game: ParsedGame, openings: OpeningIndex | null, settings: ReviewSettings = REVIEW_SETTINGS): StoredReview {
   if (r.settingsVersion === settings.version) return r;
-  return buildReview(r.gameId, game, r.positions, { engine: r.engine, nodes: r.nodes, createdAt: r.createdAt, durationMs: r.durationMs }, openings, settings);
+  return buildReview(r.gameId, game, r.positions, { engine: r.engine, nodes: r.nodes, createdAt: r.createdAt, durationMs: r.durationMs, checked: !!r.checked }, openings, settings);
 }

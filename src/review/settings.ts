@@ -6,7 +6,7 @@
  * numbers are starting values, not chess.com's own.
  */
 export const REVIEW_SETTINGS: ReviewSettings = {
-  version: 2,
+  version: 3,
 
   engine: {
     /**
@@ -64,6 +64,23 @@ export const REVIEW_SETTINGS: ReviewSettings = {
     winMaxSecond: 0.6,
   },
 
+  tricky: {
+    /** It would otherwise be Good or an Inaccuracy. */
+    minLoss: 0.02,
+    maxLoss: 0.1,
+    /** The opponent's second-best reply is at least this much worse for them than their best. */
+    replyGap: 0.15,
+    /** A threat: if the opponent passed, the mover's chance would rise this much above `after`... */
+    threatGain: 0.25,
+    /** ...and this much above what they could already get before the move, so the threat is new. */
+    newThreat: 0.1,
+    /** Shallow search depth by the mover's rating: below 1200, up to 1800, above. */
+    shallowDepth: { below1200: 1, upTo1800: 2, above: 4 },
+  },
+
+  /** Brilliant, Great and Tricky are searched again at this many times the nodes and kept only if they still hold. */
+  recheckFactor: 5,
+
   /** When the PGN has no rating for the moving player. */
   defaultRating: 1200,
 
@@ -81,6 +98,8 @@ export interface ReviewSettings {
   miss: { afterAtMost: number };
   brilliant: { maxLoss: number; minOffer: { below: number; from: number }; ratingSplit: number; minAfter: number; secondBelow: number };
   great: { maxLoss: number; saveMinAfter: number; winMaxSecond: number };
+  tricky: { minLoss: number; maxLoss: number; replyGap: number; threatGain: number; newThreat: number; shallowDepth: { below1200: number; upTo1800: number; above: number } };
+  recheckFactor: number;
   defaultRating: number;
   accuracy: { a: number; k: number; b: number };
 }

@@ -2,6 +2,7 @@ import { Chess } from "chess.js";
 import { winChance } from "../engine/score";
 import type { PlyInfo } from "../lib/pgn";
 import { materialOffered } from "./material";
+import { isPlainRetreat, threatKind } from "./tricky";
 import { REVIEW_SETTINGS, type ReviewSettings } from "./settings";
 import type { Label, MoveResult, PositionAnalysis } from "./types";
 
@@ -71,13 +72,16 @@ function pickLabel(c: Ctx): Label {
   if (new Chess(c.ply.fenBefore).moves().length === 1) return "forced";
   // 2. Book: this and every earlier move.
   if (c.i < c.input.bookPlies) return "book";
+  // The special labels must also hold when the position is searched again, deeper.
+  const deep = deeperCtx(c);
   // 3. Brilliant: a sound piece sacrifice.
-  if (isBrilliant(c)) return "brilliant";
+  if (isBrilliant(c) && (!deep || isBrilliant(deep))) return "brilliant";
   // 4. Great: the move that decides the game, without a sacrifice.
-  if (isGreat(c)) return "great";
+  if (isGreat(c) && (!deep || isGreat(deep))) return "great";
   // 5. Miss: the opponent's last move handed me a win and I let it go.
   if (isMiss(c)) return "miss";
-  // 6. Tricky: Phase 2b.
+  // 6. Tricky: a slightly worse move that sets the opponent a hard problem.
+  if (isTricky(c) && (!deep || isTricky(deep))) return "tricky";
   // 7. Best
   if (c.playedBest || c.loss <= s.bestEpsilon) return "best";
   // 8. Loss table
@@ -86,6 +90,40 @@ function pickLabel(c: Ctx): Label {
   if (c.loss <= s.loss.inaccuracy) return "inaccuracy";
   if (c.loss <= s.loss.mistake) return "mistake";
   return "blunder";
+}
+
+/** The same move judged on the deeper re-check, when there is one. */
+function deeperCtx(c: Ctx): Ctx | null {
+  const k = c.input.positions[c.i].check;
+  const [d1, d2] = k?.deep ?? [];
+  if (!d1) return null;
+  const before = winChance(d1.score);
+  const second = d2 ? winChance(d2.score) : null;
+  const playedBest = d1.pv[0] === c.ply.uci;
+  const after = playedBest ? before : d2?.pv[0] === c.ply.uci ? second! : k?.replies?.[0] ? 1 - winChance(k.replies[0].score) : c.after;
+  return { ...c, before, second, after, playedBest, loss: playedBest ? 0 : Math.max(0, before - after) };
+}
+
+function isTricky(c: Ctx): boolean {
+  const t = c.s.tricky;
+  const k = c.input.positions[c.i].check;
+  // Needs the extra searches; older reviews without them never show Tricky.
+  if (!k?.replies?.length || !k.shallow) return false;
+  if (c.loss <= t.minLoss || c.loss > t.maxLoss) return false;
+  if (isSimpleRecapture(c) || isPlainRetreat(c.ply.fenBefore, c.ply.uci)) return false;
+  // Most players at this rating wouldn't find it.
+  if (k.shallow.moves.includes(c.ply.uci)) return false;
+  // Hard to answer: only one good reply.
+  const [r1, r2] = k.replies;
+  if (r2 && winChance(r1.score) - winChance(r2.score) < t.replyGap) return false;
+  // It sets a problem: a sacrifice, a check, or a new threat the engine's best move doesn't make.
+  const rating = c.input.ratings?.[c.ply.color] ?? c.s.defaultRating;
+  const b = c.s.brilliant;
+  const sacrifice = materialOffered(c.ply.fenBefore, c.ply.uci) >= (rating < b.ratingSplit ? b.minOffer.below : b.minOffer.from);
+  const check = new Chess(c.ply.fenAfter).inCheck();
+  const threat = check ? null : threatKind(k.threat, c.before, c.after, t);
+  if (threat && threatKind(k.bestThreat, c.before, c.before, t) === threat) return sacrifice;
+  return sacrifice || check || threat !== null;
 }
 
 function isBrilliant(c: Ctx): boolean {

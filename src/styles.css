@@ -318,6 +318,7 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
 
 .review-actions { display: grid; grid-template-columns: repeat(3, 1fr) 1.6fr; gap: 6px; align-items: stretch; }
 .review-actions:has(> :nth-child(3):last-child) { grid-template-columns: 1fr 1fr 1.6fr; }
+.review-actions:has(> :nth-child(5)) { grid-template-columns: repeat(4, 1fr) 1.4fr; gap: 4px; }
 .action { flex-direction: column; gap: 2px; background: transparent; box-shadow: none; min-height: 58px; font-size: 0.8rem; color: var(--muted); padding: 4px; }
 .action:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
 .action.hot { color: var(--accent-hi); }
@@ -634,3 +635,9 @@ button.big { position: relative; font-size: 1.1rem; padding: 14px 28px; border-r
 .try-note .spinner { width: 14px; height: 14px; margin-right: 6px; }
 .my-opening-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .my-opening-actions button { flex: 1 1 auto; min-height: 44px; }
+
+/* Retry a slip: find a better move. */
+.retry-card { border-left-color: #5b8bb0; }
+.retry-card .row { margin-top: 8px; }
+.retry-card .row button { flex: 0 1 auto; min-height: 40px; }
+.retry-found { color: var(--accent-hi); font-weight: 700; }

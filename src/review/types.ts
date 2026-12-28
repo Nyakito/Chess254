@@ -17,6 +17,25 @@ export interface StoredLine {
 export interface PositionAnalysis {
   fen: string;
   lines: StoredLine[]; // MultiPV order; empty for finished positions
+  /** Extra searches for the move played from here, when it might be Brilliant, Great or Tricky. */
+  check?: MoveCheck;
+}
+
+/**
+ * Extra engine results for one move, made after the main pass and kept with the raw results so
+ * labels can be recomputed without the engine (docs/SPEC.md, rule 6 and the re-check).
+ */
+export interface MoveCheck {
+  /** This position again, at five times the nodes, MultiPV 2. */
+  deep?: StoredLine[];
+  /** The position after the move (the opponent to move), at five times the nodes, MultiPV 2. */
+  replies?: StoredLine[];
+  /** After the move, with the mover to move again: what they threaten. Absent if the move gives check. */
+  threat?: StoredLine[];
+  /** The same for the engine's best move instead, to compare the kind of threat. */
+  bestThreat?: StoredLine[];
+  /** The top three moves in a very shallow search, as a stand-in for what most players would see. */
+  shallow?: { depth: number; moves: string[] };
 }
 
 export interface MoveResult {
@@ -43,6 +62,8 @@ export interface StoredReview {
   durationMs?: number;
   /** Everything below is derived from `positions` using the settings at `settingsVersion`. */
   settingsVersion: number;
+  /** True once the extra searches for Brilliant, Great and Tricky have been made. */
+  checked?: boolean;
   moves: MoveResult[];
   accuracy: { w: number | null; b: number | null };
 }
