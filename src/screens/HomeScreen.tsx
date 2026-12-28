@@ -43,7 +43,6 @@ export function HomeScreen() {
   return (
     <section className="home">
       <div className="hero-card">
-        <div className="hero-glow" aria-hidden="true" />
         <div className="hero-text">
           <span className="hero-kicker">{greeting()},</span>
           <h1 className="hero-name">{data.username}</h1>
@@ -170,8 +169,6 @@ function Welcome({ hasGames }: { hasGames: boolean }) {
   return (
     <section className="home welcome">
       <div className="welcome-hero">
-        <div className="hero-glow" aria-hidden="true" />
-        <div className="board-pattern" aria-hidden="true" />
         <img className="welcome-badge" src={`${BASE}icons/icon-512.png`} alt="Chess +254 badge" width={168} height={168} />
         <h1>Chess +254</h1>
         <p className="welcome-tag">Your chess.com games, reviewed on your phone. Free, private and offline.</p>

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Chess } from "chess.js";
+import { getEngine } from "../engine/engine";
 import type { GameRecord } from "../db";
 import { formatScore, negate, winChance } from "../engine/score";
 import { Badge, LABEL_META, LABEL_ORDER } from "../components/Badge";
@@ -132,8 +134,36 @@ function GameHeader({ game, parsed }: { game: GameRecord; parsed: ParsedGame }) 
   );
 }
 
-/** A line shown on the board. `whiteAt[i]` is White's chance after i moves of it, when known. */
-type Line = { title: string; steps: LineStep[]; index: number; startFen: string; whiteAt: (i: number) => number; playing: boolean };
+/**
+ * A line shown on the board. `whiteAt[i]` is White's chance after i moves of it, when known.
+ * A "try" is a line the viewer plays themselves, with Stockfish answering each of their moves.
+ */
+type Line = {
+  title: string; steps: LineStep[]; index: number; startFen: string; whiteAt: (i: number) => number; playing: boolean;
+  try?: { values: number[]; thinking: boolean; verdict: string | null };
+};
+
+/** How long Stockfish thinks before it answers a move tried in a review. */
+const TRY_REPLY_MS = 350;
+
+const stepUci = (st: LineStep) => st.from + st.to;
+const moveSound = (st: LineStep) => playMove(st.idea?.includes("heckmate") ? "end" : st.san.includes("+") ? "check" : st.san.includes("x") ? "capture" : "move");
+
+/** White's chance after the line's first i moves, carried forward from the last known value. */
+function tryWhiteAt(values: number[], i: number) {
+  for (let k = Math.min(i, values.length - 1); k >= 0; k--) if (values[k] !== undefined) return values[k];
+  return 0.5;
+}
+
+/** A plain judgement of a tried move from the mover's loss in winning chance. */
+function tryVerdict(san: string, loss: number) {
+  const l = REVIEW_SETTINGS.loss;
+  if (loss < l.excellent) return `${san} is as good as the best move.`;
+  if (loss < l.good) return `${san} is a good move, close to the best.`;
+  if (loss < l.inaccuracy) return `${san} is an inaccuracy: there was better.`;
+  if (loss < l.mistake) return `${san} is a mistake: it gives away part of the advantage.`;
+  return `${san} is a blunder: it throws a lot away.`;
+}
 
 /** Time between moves when a line plays itself. */
 const LINE_STEP_MS = 1200;
@@ -186,6 +216,72 @@ function ReviewView({ game, parsed, review, startPly }: { game: GameRecord; pars
     const t = setTimeout(() => stepLine(line.index + 1, true), line.index === 0 ? 600 : LINE_STEP_MS);
     return () => clearTimeout(t);
   }, [line, stepLine]);
+  // Trying my own move: play it on the board, and Stockfish answers. A move that's the game's
+  // (or the line's) next move just steps forward instead.
+  const onBoardMove = useCallback((uci: string): boolean => {
+    if (line?.try?.thinking) return false;
+    const curFen = line ? (line.index === 0 ? line.startFen : line.steps[line.index - 1].fenAfter) : review.positions[ply].fen;
+    if (!line) {
+      const g = parsed.plies[ply];
+      if (g && (g.uci === uci || (g.uci.length === 4 && g.uci === uci.slice(0, 4)))) { go(ply + 1); return true; }
+    } else {
+      const nx = line.steps[line.index];
+      if (nx && stepUci(nx) === uci.slice(0, 4)) { stepLine(line.index + 1); return true; }
+    }
+    const step = playLine(curFen, [uci])[0];
+    if (!step) return false;
+    moveSound(step);
+    const base = line ? line.steps.slice(0, line.index) : [];
+    const values = Array.from({ length: base.length + 1 }, (_, i) => (line ? line.whiteAt(i) : whiteValues[ply]));
+    const end = new Chess(step.fenAfter);
+    const over = end.isGameOver();
+    setLine({
+      title: "Your try", steps: [...base, step], index: base.length + 1, startFen: line ? line.startFen : curFen,
+      whiteAt: (i) => tryWhiteAt(values, i), playing: false,
+      try: { values, thinking: !over, verdict: over ? (end.isCheckmate() ? `${step.san}: checkmate!` : `${step.san}: that's a draw.`) : null },
+    });
+    return true;
+  }, [line, ply, parsed, review, whiteValues, go, stepLine]);
+
+  // Stockfish answers a tried move quickly, at full strength.
+  const tryFen = line?.try?.thinking ? line.steps[line.index - 1].fenAfter : null;
+  useEffect(() => {
+    if (!tryFen) return;
+    const c = new AbortController();
+    void getEngine().analyse(tryFen, { movetime: TRY_REPLY_MS, multipv: 1, signal: c.signal }).then((res) => {
+      if (c.signal.aborted || res.cancelled) return;
+      const turn = tryFen.split(" ")[1];
+      const score = res.lines[0]?.score;
+      const reply = res.bestmove && res.bestmove !== "(none)" ? playLine(tryFen, [res.bestmove]) : [];
+      if (reply[0]) moveSound(reply[0]);
+      setLine((l) => {
+        if (!l?.try?.thinking || l.steps[l.index - 1]?.fenAfter !== tryFen) return l;
+        const values = [...l.try.values];
+        const white = score ? (turn === "w" ? winChance(score) : 1 - winChance(score)) : tryWhiteAt(values, l.index - 1);
+        // The mover is the side that just played: compare their chance before and after.
+        const before = tryWhiteAt(values, l.index - 1);
+        const loss = turn === "b" ? before - white : white - before;
+        values[l.index] = white;
+        if (reply[0]) values[l.index + 1] = white;
+        const tried = l.steps[l.index - 1];
+        return {
+          ...l, steps: [...l.steps.slice(0, l.index), ...reply], index: l.index + reply.length,
+          whiteAt: (i) => tryWhiteAt(values, i),
+          try: { values, thinking: false, verdict: tryVerdict(tried.san, Math.max(0, loss)) },
+        };
+      });
+    });
+    return () => c.abort();
+  }, [tryFen]);
+
+  // While I try moves, background reviews wait, so Stockfish answers at once.
+  const trying = !!line?.try;
+  useEffect(() => {
+    if (!trying) return;
+    reviewQueue.hold();
+    return () => reviewQueue.release();
+  }, [trying]);
+
   const toggleLinePlay = () => setLine((l) => l && ({ ...l, playing: !l.playing, index: !l.playing && l.index === l.steps.length ? 0 : l.index }));
 
   useEffect(() => {
@@ -280,6 +376,11 @@ function ReviewView({ game, parsed, review, startPly }: { game: GameRecord; pars
                 </svg>
               </button>
             </div>
+            {line.try && (
+              <p className="try-note" aria-live="polite">
+                {line.try.thinking ? <><span className="spinner" /> Stockfish is replying…</> : line.try.verdict}
+              </p>
+            )}
             <p className="line-idea" aria-live="polite">
               {lineStep ? <><strong>{lineStep.san}</strong>{lineStep.idea ? `: ${lineStep.idea}.` : "."}</> : <span className="muted">{line.playing ? "Watch the line…" : "Press Next to play the line move by move."}</span>}
             </p>
@@ -310,7 +411,7 @@ function ReviewView({ game, parsed, review, startPly }: { game: GameRecord; pars
         ) : (
           <div className="explain">
             <div className="explain-head"><strong>{game.white.username} vs {game.black.username}</strong><span className="eval-chip">{evalText}</span></div>
-            <p className="muted">Press Next to go through the game move by move.</p>
+            <p className="muted">Press Next to go through the game move by move, or play a move on the board to try your own idea.</p>
           </div>
         )}
       </div>
@@ -320,7 +421,8 @@ function ReviewView({ game, parsed, review, startPly }: { game: GameRecord; pars
         <BoardPlayer game={game} side={orientation === "white" ? "b" : "w"} accuracy={review.accuracy[orientation === "white" ? "b" : "w"]} />
         <div className="board-wrap">
           <EvalBar ev={bar} orientation={orientation} />
-          <GameBoard id="review" fen={fen} orientation={orientation} lastMove={lastMove} arrows={arrows} />
+          <GameBoard id="review" fen={fen} orientation={orientation} lastMove={lastMove} arrows={arrows}
+            onMove={line?.try?.thinking ? undefined : onBoardMove} />
         </div>
         <BoardPlayer game={game} side={orientation === "white" ? "w" : "b"} accuracy={review.accuracy[orientation === "white" ? "w" : "b"]} />
       </div>

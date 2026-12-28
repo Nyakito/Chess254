@@ -161,3 +161,51 @@ test("Next and Previous keep the board in view on a phone", async ({ page }) => 
   // ...while the sideways move strip followed along.
   expect(await page.locator(".strip-moves").evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
 });
+
+test("a long explanation never moves the board", async ({ page }) => {
+  await page.goto("./#/paste");
+  await page.getByRole("button", { name: "Try a sample game" }).click();
+  await page.getByRole("button", { name: "Paul Morphy" }).click();
+  await page.getByRole("button", { name: "Start review" }).click({ timeout: 90_000 });
+  const board = page.getByTestId("board");
+  const tops = new Set<number>();
+  const next = page.getByRole("button", { name: "Next move" });
+  let bestLine = false;
+  while (await next.isEnabled()) {
+    tops.add(Math.round((await board.boundingBox())!.y));
+    // Once, open a best line: its card must be the same height too.
+    if (!bestLine && await page.getByRole("button", { name: "Show best line" }).isEnabled()) {
+      bestLine = true;
+      await page.getByRole("button", { name: "Show best line" }).click();
+      tops.add(Math.round((await board.boundingBox())!.y));
+      await page.getByRole("button", { name: "Resume", exact: true }).click();
+    }
+    await next.click();
+  }
+  tops.add(Math.round((await board.boundingBox())!.y));
+  expect(bestLine).toBe(true);
+  expect([...tops]).toHaveLength(1);
+});
+
+test("try a move the game didn't play, and Stockfish answers it", async ({ page }) => {
+  await page.goto("./#/paste");
+  await page.getByLabel("PGN").fill('[White "A"]\n[Black "B"]\n\n1. e4 e5 2. Nf3 Qh4 3. d3 Nc6 *');
+  await page.getByRole("button", { name: "Review game" }).click();
+  await page.getByRole("button", { name: "A", exact: true }).click();
+  await page.getByRole("button", { name: "Start review" }).click({ timeout: 60_000 });
+  // At move 1 (after 1.e4) Black played ...e5. Try ...d5 instead.
+  const board = page.getByTestId("board");
+  await board.locator('[data-square="d7"]').click();
+  await board.locator('[data-square="d5"]').click();
+  await expect(page.getByTestId("line-panel")).toContainText("Your try");
+  // Stockfish replies for White, so it's Black to move again.
+  await expect(board).toHaveAttribute("data-fen", / b /, { timeout: 8000 });
+  await expect(page.locator(".try-note")).toContainText("d5");
+  await expect(page.locator(".strip-move")).toHaveCount(2);
+  // Playing the game's own move just steps on.
+  await page.getByRole("button", { name: "Resume", exact: true }).click();
+  await board.locator('[data-square="e7"]').click();
+  await board.locator('[data-square="e5"]').click();
+  await expect(page.getByTestId("line-panel")).toHaveCount(0);
+  await expect(page.locator(".move.current")).toContainText("e5");
+});
