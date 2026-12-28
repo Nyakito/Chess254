@@ -20,7 +20,7 @@ import { WeeklyScreen } from "./screens/WeeklyScreen";
 import { PuzzleRunScreen, PuzzlesScreen, RushScreen } from "./screens/PuzzlesScreen";
 import { ProgressScreen } from "./screens/ProgressScreen";
 import { EndgameLessonScreen, EndgameScreen, MiddlegameLessonScreen, MiddlegameScreen, PlayOutScreen } from "./screens/LessonsScreen";
-import { BrowseScreen, CourseScreen, LearnScreen, LineScreen, MyOpeningsScreen, OpeningsScreen, TrainScreen } from "./screens/OpeningsScreen";
+import { BrowseScreen, CourseScreen, LearnScreen, LineScreen, MyOpeningsScreen, FamilyScreen, OpeningsScreen, TrainScreen } from "./screens/OpeningsScreen";
 
 export function App() {
   const route = useRoute();
@@ -48,6 +48,7 @@ export function App() {
         : route[1] === "line" ? <LineScreen key={route[2]} n={Number(route[2])} />
         : route[1] === "train" ? <TrainScreen key={route.slice(2).join("/")} n={Number(route[2])} side={route[3] === "b" ? "b" : "w"} />
         : route[1] === "mine" ? <MyOpeningsScreen />
+        : route[1] === "family" ? <FamilyScreen key={route.slice(2).join("/")} family={route[2] ?? ""} side={route[3] === "b" ? "b" : "w"} through={route[4]} />
         : <OpeningsScreen />;
       break;
     case "endgame":

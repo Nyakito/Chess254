@@ -33,7 +33,7 @@ jobs:
           "/Chess254/" "/Chess254/#/endgame" "/Chess254/#/endgame/lesson/lucena" "/Chess254/#/endgame/lesson/kq-mate/0"
           "/Chess254/#/middlegame" "/Chess254/#/middlegame/lesson/outposts" "/Chess254/#/middlegame/play/outposts/w"
           "/Chess254/#/progress" "/Chess254/#/settings" "/Chess254/#/puzzles" "/Chess254/#/paste"
-          "/Chess254/#/openings" "/Chess254/#/about" "/Chess254/#/connect"
+          "/Chess254/#/openings" "/Chess254/#/openings/learn/italian" "/Chess254/#/openings/family/Italian%20Game/w" "/Chess254/#/openings/mine" "/Chess254/#/about" "/Chess254/#/connect"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

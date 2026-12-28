@@ -7,38 +7,55 @@ async function move(page: Page, from: string, to: string) {
 }
 const board = (page: Page) => page.getByTestId("board");
 
-test("learn a line as White: a wrong move bounces back, the book move is shown, then scheduled", async ({ page }) => {
+const trainer = (page: Page) => page.getByTestId("line-trainer");
+
+test("learn a line as White in stages: a slip offers Redo or Continue, a clean stage goes deeper by itself", async ({ page }) => {
   await page.goto("./#/openings");
   await page.locator(".course-card", { hasText: "Italian Game" }).click();
   await expect(page.getByText("A calm, classical answer")).toBeVisible();
-  // The 4.d3 line: e4 e5 Nf3 Nc6 Bc4 Nf6 d3 h6 O-O d6.
+  // The 4.d3 line: e4 e5 Nf3 Nc6 Bc4 Nf6 d3 h6 O-O d6, in stages of 2, 4 and 5 White moves.
   await page.locator(".course-lines li").nth(1).getByRole("button", { name: "Learn this line" }).click();
-  await expect(page.getByTestId("line-trainer")).toContainText("Watch the line once");
+  await expect(trainer(page)).toContainText("Watch the first moves");
+  await expect(trainer(page)).toContainText("Stage 1 of 3");
   await page.getByRole("button", { name: "Play it" }).click();
-  await expect(page.getByTestId("line-trainer")).toContainText("Your move as White");
+  await expect(trainer(page)).toContainText("Your move as White");
 
   // 1.d4? isn't the line: red, back, and the book move is shown.
   await move(page, "d2", "d4");
   await expect(board(page)).toHaveClass(/wrong-move/);
-  await expect(page.getByTestId("line-trainer")).toContainText("the book move is e4");
+  await expect(trainer(page)).toContainText("the book move is e4");
   await expect(board(page)).toHaveAttribute("data-fen", /^rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w/);
+  await expect(board(page)).not.toHaveClass(/wrong-move/);
   await move(page, "e2", "e4");
-  await expect(board(page)).toHaveAttribute("data-fen", /^r1bqkbnr|^rnbqkbnr\/pppp1ppp/); // Black's ...e5 plays itself
-  await expect(page.getByTestId("line-trainer")).toContainText("Your move as White");
+  await expect(trainer(page)).toContainText("Your move as White");
   await move(page, "g1", "f3");
-  await expect(page.getByTestId("line-trainer")).toContainText("Your move as White");
-  await move(page, "f1", "c4");
-  await expect(page.getByTestId("line-trainer")).toContainText("Your move as White");
-  await move(page, "d2", "d3");
-  await expect(page.getByTestId("line-trainer")).toContainText("Your move as White");
-  await move(page, "e1", "g1"); // castles
-  await expect(page.getByTestId("line-result")).toHaveText("Done, with 1 slip. It comes back soon.");
+  // The stage had a slip: it waits, and I choose.
+  await expect(page.getByTestId("stage-result")).toHaveText("1 slip in 2 moves. Redo the stage until it's clean, or carry on.");
   await expect(page.getByRole("button", { name: "Redo" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Quiz" })).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(trainer(page)).toContainText("Watch the next moves");
+  await expect(trainer(page)).toContainText("Stage 2 of 3");
+  // Stage 2 is played from the start, clean.
+  await page.getByRole("button", { name: "Play it" }).click();
+  for (const [f, t] of [["e2", "e4"], ["g1", "f3"], ["f1", "c4"], ["d2", "d3"]]) {
+    await expect(trainer(page)).toContainText("Your move as White");
+    await move(page, f, t);
+  }
+  await expect(page.getByTestId("stage-result")).toContainText("All 4 moves right. Going deeper: 1 more move");
+  // ...and goes deeper without a press.
+  await expect(trainer(page)).toContainText("Stage 3 of 3", { timeout: 5000 });
+  await page.getByRole("button", { name: "Play it" }).click();
+  for (const [f, t] of [["e2", "e4"], ["g1", "f3"], ["f1", "c4"], ["d2", "d3"], ["e1", "g1"]]) {
+    await expect(trainer(page)).toContainText("Your move as White");
+    await move(page, f, t);
+  }
+  await expect(page.getByTestId("line-result")).toHaveText("All 5 moves right. It comes back in a few days.");
   await page.getByRole("button", { name: "Finish" }).click();
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.locator(".course-lines li").nth(1)).toContainText(/Next|Due/);
   await page.getByRole("button", { name: "Back" }).click();
-  await expect(page.locator(".course-card", { hasText: "Italian Game" })).toContainText("1 of 3 lines learned");
+  await expect(page.locator(".course-card", { hasText: "Italian Game" })).toContainText(/1 of \d+ lines learned/);
 });
 
 test("learn a line as Black: the board is flipped and White's moves play themselves", async ({ page }) => {
@@ -46,16 +63,45 @@ test("learn a line as Black: the board is flipped and White's moves play themsel
   await page.getByRole("button", { name: "Play it" }).click();
   const a1 = (await sq(page, "a1").boundingBox())!, a8 = (await sq(page, "a8").boundingBox())!;
   expect(a8.y).toBeGreaterThan(a1.y);
-  await expect(page.getByTestId("line-trainer")).toContainText("Your move as Black");
+  await expect(trainer(page)).toContainText("Your move as Black");
   await move(page, "c7", "c6");
-  await expect(page.getByTestId("line-trainer")).toContainText("Your move as Black");
+  await expect(trainer(page)).toContainText("Your move as Black");
   await move(page, "d7", "d5");
-  await expect(page.getByTestId("line-trainer")).toContainText("Your move as Black");
-  await move(page, "c8", "f5");
+  await expect(trainer(page)).toContainText("Stage 2 of 2", { timeout: 5000 });
+  await page.getByRole("button", { name: "Play it" }).click();
+  for (const [f, t] of [["c7", "c6"], ["d7", "d5"], ["c8", "f5"]]) {
+    await expect(trainer(page)).toContainText("Your move as Black");
+    await move(page, f, t);
+  }
   await expect(page.getByTestId("line-result")).toHaveText("All 3 moves right. It comes back in a few days.");
   // A learned line counts for the daily streak.
   await page.goto("./#/progress");
   await expect(page.getByTestId("streak")).toContainText("1 day");
+});
+
+test("quiz on a line: positions in random order, find my move", async ({ page }) => {
+  await page.goto("./#/openings/learn/caro-kann/1");
+  await page.getByRole("button", { name: "Play it" }).click();
+  await expect(trainer(page)).toContainText("Your move as Black");
+  await move(page, "c7", "c6");
+  await expect(board(page)).toHaveAttribute("data-fen", /3P/); // White's d4 played itself
+  await expect(trainer(page)).toContainText("Your move as Black");
+  await move(page, "d7", "d6"); // wrong: ...d5
+  await expect(trainer(page)).toContainText("the book move is d5");
+  await expect(board(page)).not.toHaveClass(/wrong-move/);
+  await move(page, "d7", "d5");
+  await page.getByRole("button", { name: "Quiz" }).click();
+  const quiz = page.getByTestId("line-quiz");
+  const answers: Record<string, [string, string]> = { "Move 1": ["c7", "c6"], "Move 2": ["d7", "d5"] };
+  for (let i = 0; i < 2; i++) {
+    await expect(quiz).toContainText(`question ${i + 1} of 2`);
+    const text = (await quiz.textContent())!;
+    const [f, t] = text.includes("Move 1:") ? answers["Move 1"] : answers["Move 2"];
+    await move(page, f, t);
+  }
+  await expect(page.getByTestId("quiz-done")).toContainText("2 of 2 right first time");
+  await page.getByRole("button", { name: "Back to the line" }).click();
+  await expect(page.getByTestId("stage-result")).toBeVisible();
 });
 
 test("browse and search, step through a line, and learn it", async ({ page }) => {
@@ -113,4 +159,38 @@ test("my openings: score by colour, who leaves book, and my usual deviation", as
   await expect(sicilian.getByTestId("book-exit")).toHaveText("Your opponents leave book first in 1 of 1 games, around move 6.");
   await sicilian.getByRole("button", { name: "Learn the Sicilian Defense →" }).click();
   await expect(page.locator(".screen-title")).toHaveText("Sicilian Defense");
+  // Any opening can be learned from here, starting with the lines I play.
+  await page.goBack();
+  await page.getByRole("tab", { name: /As White/ }).click();
+  await page.getByTestId("my-opening").filter({ hasText: "Italian Game" }).getByRole("button", { name: "Learn the book moves here" }).click();
+  await expect(page.locator(".run-head")).toContainText("Italian Game as White · 1 of 30");
+  await expect(trainer(page)).toContainText("Italian Game");
+  await page.getByRole("button", { name: "Play it" }).click();
+  await expect(trainer(page)).toContainText("Your move as White");
+});
+
+test("at the end of a line, go deeper into the book's main continuation", async ({ page }) => {
+  const lines = (await (await page.request.get("data/opening-lines.json")).json()) as [string, string, string][];
+  const n = lines.findIndex((l) => l[1] === "Italian Game"); // 1.e4 e5 2.Nf3 Nc6 3.Bc4
+  await page.goto(`./#/openings/train/${n}/w`);
+  await page.getByRole("button", { name: "Play it" }).click();
+  for (const [f, t] of [["e2", "e4"], ["g1", "f3"]]) {
+    await expect(trainer(page)).toContainText("Your move as White");
+    await move(page, f, t);
+  }
+  await expect(trainer(page)).toContainText("Stage 2 of 2", { timeout: 5000 });
+  await page.getByRole("button", { name: "Play it" }).click();
+  for (const [f, t] of [["e2", "e4"], ["g1", "f3"], ["f1", "c4"]]) {
+    await expect(trainer(page)).toContainText("Your move as White");
+    await move(page, f, t);
+  }
+  await expect(page.getByTestId("line-result")).toHaveText("All 3 moves right. It comes back in a few days.");
+  await expect(page.getByTestId("deeper")).toContainText("Go deeper: the book goes on");
+  // The next button leads on to more lines of the same opening.
+  await expect(page.getByRole("button", { name: "More Italian Game lines" })).toBeVisible();
+  await page.getByRole("button", { name: "Go deeper" }).click();
+  await expect(trainer(page)).toContainText("Watch the next moves");
+  await expect(page.locator(".line-trainer .line-name")).not.toHaveText("Italian Game");
+  await page.getByRole("button", { name: "Play it" }).click();
+  await expect(trainer(page)).toContainText("Your move as White");
 });

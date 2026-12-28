@@ -2,14 +2,17 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { GameBoard } from "../components/GameBoard";
 import { Icon } from "../components/Icon";
-import { LineTrainer, lineMoves, moveLabels } from "../components/LineTrainer";
+import { LineTrainer, lineMoves, moveLabels, type Deeper } from "../components/LineTrainer";
+import { deeperLine, familySession } from "../openings/deeper";
+import { useInsightsData } from "../insights/data";
+import { collectSlips } from "../insights/patterns";
 import { db, type Color, type GameRecord, type OpeningCard } from "../db";
 import { goBack, navigate } from "../lib/router";
 import { COURSES, courseLineId, type Course } from "../openings/courses";
 import { families, loadOpeningLines } from "../openings/lines";
 import { moveLabel, myOpenings, type MyOpening } from "../openings/mine";
 import { backfillBook, recordLine } from "../openings/store";
-import { bookMoves, loadOpenings, type OpeningIndex, type OpeningLine } from "../review/openings";
+import { bookMoves, loadOpenings, openingFamily, type OpeningIndex, type OpeningLine } from "../review/openings";
 
 const sideName = (c: Color) => (c === "w" ? "White" : "Black");
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -153,12 +156,19 @@ export function CourseScreen({ id }: { id: string }) {
 
 interface SessionLine { id: string; moves: string; side: Color; name: string; idea?: string; isNew: boolean }
 
+/** Find a longer book line, once the full list of named lines has loaded. */
+function useFindDeeper() {
+  const { lines } = useLines();
+  return useMemo(() => (lines ? (m: string) => deeperLine(lines, m) : undefined), [lines]);
+}
+
+/** Lichess puzzles from the opening phase, for after a line. */
+const OPENING_PUZZLES = { label: "Opening puzzles", go: () => navigate("puzzles/theme/opening") };
+
 /** A learning session: due lines first, then new ones. `which` is a course id or "due". */
 export function LearnScreen({ which, only }: { which: string; only?: number }) {
   const cards = useCards();
   const [queue, setQueue] = useState<SessionLine[] | null>(null);
-  const [index, setIndex] = useState(0);
-  const [results, setResults] = useState<number[]>([]);
 
   useEffect(() => {
     if (queue || !cards) return;
@@ -179,13 +189,45 @@ export function LearnScreen({ which, only }: { which: string; only?: number }) {
     setQueue(dueLines.length || fresh.length ? [...dueLines, ...fresh] : rest);
   }, [cards, queue, which, only]);
 
-  const done = useCallback((line: SessionLine, mistakes: number) => {
+  if (!queue) return <div className="center muted"><span className="spinner" /></div>;
+  return <Session queue={queue} back={which === "due" ? "openings" : `openings/course/${which}`} />;
+}
+
+/** Learn the lines of any opening family as one side, for example from My openings. */
+export function FamilyScreen({ family, side, through }: { family: string; side: Color; through?: string }) {
+  const { lines, error } = useLines();
+  const cards = useCards();
+  const games = useMyGames();
+  const [queue, setQueue] = useState<SessionLine[] | null>(null);
+  useEffect(() => {
+    if (queue || !lines || !cards || !games) return;
+    const ids = new Set(cards.map((c) => c.id));
+    const played = games.filter((g) => g.userColor === side && g.opening && openingFamily(g.opening) === family).map((g) => g.opening!);
+    setQueue(familySession(lines, family, side, { played, through }).map((l) => {
+      const id = `line:${side}:${l.moves}`;
+      return { id, moves: l.moves, side, name: l.name, isNew: !ids.has(id) };
+    }));
+  }, [queue, lines, cards, games, family, side, through]);
+  if (error) return <p className="error">{error}</p>;
+  if (!queue) return <div className="center muted"><span className="spinner" /></div>;
+  return <Session queue={queue} back="openings/mine" title={`${family} as ${sideName(side)}`} />;
+}
+
+/** Runs a queue of lines one after another, then shows how it went. */
+function Session({ queue, back, title }: { queue: SessionLine[]; back: string; title?: string }) {
+  const [index, setIndex] = useState(0);
+  const [results, setResults] = useState<number[]>([]);
+  const findDeeper = useFindDeeper();
+
+  const done = useCallback((line: SessionLine, mistakes: number, deeper?: Deeper) => {
+    if (deeper) {
+      void recordLine(`line:${line.side}:${deeper.moves}`, { moves: deeper.moves, side: line.side, name: deeper.name }, mistakes);
+      return;
+    }
     void recordLine(line.id, { moves: line.moves, side: line.side, name: line.name }, mistakes);
     setResults((r) => [...r, mistakes]);
   }, []);
 
-  if (!queue) return <div className="center muted"><span className="spinner" /></div>;
-  const back = which === "due" ? "openings" : `openings/course/${which}`;
   if (index >= queue.length) {
     const clean = results.filter((m) => m === 0).length;
     return (
@@ -194,6 +236,7 @@ export function LearnScreen({ which, only }: { which: string; only?: number }) {
         <p className="muted">{queue.length ? `${clean} of ${results.length} line${results.length === 1 ? "" : "s"} without a slip. Lines come back when they need repeating.` : "Every line you've learned is fresh. Come back later, or learn a new opening."}</p>
         <div className="row">
           {queue.length > 0 && <button onClick={() => { setIndex(0); setResults([]); }}>Go again</button>}
+          {queue.length > 0 && <button onClick={() => navigate("puzzles/theme/opening")}>Opening puzzles</button>}
           <button className="primary" onClick={() => goBack(back)}>Done</button>
         </div>
       </section>
@@ -203,11 +246,11 @@ export function LearnScreen({ which, only }: { which: string; only?: number }) {
   return (
     <>
       <div className="row-between run-head">
-        <span className="muted small">{index + 1} of {queue.length}</span>
+        <span className="muted small">{title ? `${title} · ` : ""}{index + 1} of {queue.length}</span>
         <button className="link" onClick={() => goBack(back)}>Done</button>
       </div>
       <LineTrainer key={`${line.id}:${index}`} moves={line.moves} side={line.side} name={line.name} idea={line.idea}
-        watchFirst={line.isNew} onDone={(m) => done(line, m)}
+        watchFirst={line.isNew} onDone={(m, d) => done(line, m, d)} findDeeper={findDeeper} puzzles={OPENING_PUZZLES}
         onNext={() => setIndex(index + 1)} nextLabel={index + 1 < queue.length ? "Next line" : "Finish"} />
     </>
   );
@@ -310,9 +353,11 @@ export function TrainScreen({ n, side }: { n: number; side: Color }) {
   const { lines, error } = useLines();
   const cards = useCards();
   const line = lines?.[n];
+  const findDeeper = useMemo(() => (lines ? (m: string) => deeperLine(lines, m) : undefined), [lines]);
   if (error) return <p className="error">{error}</p>;
   if (!line || !cards) return <div className="center muted"><span className="spinner" /></div>;
   const id = `line:${side}:${line[2]}`;
+  const family = openingFamily(line[1]);
   return (
     <>
       <div className="row-between run-head">
@@ -320,8 +365,9 @@ export function TrainScreen({ n, side }: { n: number; side: Color }) {
         <button className="link" onClick={() => goBack(`openings/line/${n}`)}>Done</button>
       </div>
       <LineTrainer key={id} moves={line[2]} side={side} name={line[1]} watchFirst={!cards.some((c) => c.id === id)}
-        onDone={(m) => void recordLine(id, { moves: line[2], side, name: line[1] }, m)}
-        onNext={() => navigate("openings")} nextLabel="Back to openings" />
+        onDone={(m, d) => void recordLine(d ? `line:${side}:${d.moves}` : id, d ? { moves: d.moves, side, name: d.name } : { moves: line[2], side, name: line[1] }, m)}
+        findDeeper={findDeeper} puzzles={OPENING_PUZZLES}
+        onNext={() => navigate(`openings/family/${encodeURIComponent(family)}/${side}`)} nextLabel={`More ${family} lines`} />
     </>
   );
 }
@@ -332,6 +378,20 @@ export function MyOpeningsScreen() {
   const missing = useBackfill(games, index);
   const [side, setSide] = useState<Color>("w");
   const list = useMemo(() => (games ? myOpenings(games) : null), [games]);
+  const insights = useInsightsData();
+  // My slips that make fair puzzles, counted by the opening of their game.
+  const slipCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    if (!insights) return m;
+    const byId = new Map(insights.reviewed.map((r) => [r.game.id, r.game]));
+    for (const sl of collectSlips(insights.reviewed)) {
+      const g = byId.get(sl.gameId);
+      if (!sl.puzzle || !g?.opening) continue;
+      const k = `${g.userColor}:${openingFamily(g.opening)}`;
+      m.set(k, (m.get(k) ?? 0) + 1);
+    }
+    return m;
+  }, [insights]);
   if (!list) return <div className="center muted"><span className="spinner" /></div>;
   const shown = list.filter((o) => o.color === side);
   return (
@@ -346,12 +406,13 @@ export function MyOpeningsScreen() {
       </div>
       {missing > 0 && index && <p className="muted small">Working out where {missing} older game{missing === 1 ? "" : "s"} left book…</p>}
       {!shown.length && <p className="muted panel">No games as {sideName(side)} yet. Connect chess.com or paste a game, and your openings appear here.</p>}
-      {shown.map((o) => <OpeningCardView key={o.family} o={o} index={index} />)}
+      {shown.map((o) => <OpeningCardView key={o.family} o={o} index={index} slips={slipCounts.get(`${o.color}:${o.family}`) ?? 0} />)}
     </section>
   );
 }
 
-function OpeningCardView({ o, index }: { o: MyOpening; index: OpeningIndex | null }) {
+function OpeningCardView({ o, index, slips }: { o: MyOpening; index: OpeningIndex | null; slips: number }) {
+  const learn = (through?: string) => navigate(`openings/family/${encodeURIComponent(o.family)}/${o.color}${through ? `/${encodeURIComponent(through)}` : ""}`);
   const d = o.usualDeviation;
   const alts = d && index ? bookMoves(index, d.fen).filter((m) => m !== d.san) : [];
   const exits = o.leftByMe + o.leftByOpponent;
@@ -380,8 +441,13 @@ function OpeningCardView({ o, index }: { o: MyOpening; index: OpeningIndex | nul
         <p className="small deviation" data-testid="deviation">
           You usually play <b>{moveLabel(d.ply, d.san)}</b> here ({d.count} games){alts.length ? `; book moves are ${alts.slice(0, 3).join(", ")}.` : "."}{" "}
           <button className="link" onClick={() => navigate(`review/${encodeURIComponent(d.gameId)}/${d.ply}`)}>See it</button>
+          {alts.length > 0 && <> · <button className="link" onClick={() => learn(d.fen)}>Learn the book moves here</button></>}
         </p>
       )}
+      <div className="my-opening-actions">
+        <button className="primary" onClick={() => learn()}>Learn this opening</button>
+        {slips > 0 && <button onClick={() => navigate(`practice/${encodeURIComponent(`opening:${o.color}:${o.family}`)}`)}>{slips} puzzle{slips === 1 ? "" : "s"} from my games</button>}
+      </div>
       {o.course && <button className="link" onClick={() => navigate(`openings/course/${o.course!.id}`)}>Learn the {o.course.title} →</button>}
     </article>
   );

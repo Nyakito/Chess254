@@ -11,6 +11,7 @@ import { formatDate } from "../lib/format";
 import { navigate } from "../lib/router";
 import { playMove } from "../lib/sound";
 import { playLine, type LineStep } from "../review/explain";
+import { openingFamily } from "../review/openings";
 import { noteActivity } from "../progress/activity";
 
 const scheduler = fsrs();
@@ -48,15 +49,24 @@ export function PracticeScreen({ which }: { which: string }) {
     const now = Date.now();
     const byId = new Map(drills.map((d) => [d.id, d]));
     const pool = all.filter((s) =>
-      which === "due" ? (byId.get(s.id)?.due ?? 0) <= now : which === "all" || `${s.kind}:${motifKey(s.motif)}` === which);
+      which === "due" ? (byId.get(s.id)?.due ?? 0) <= now
+        : which.startsWith("opening:") ? inOpening(s, which)
+        : which === "all" || `${s.kind}:${motifKey(s.motif)}` === which);
     // Due repeats first, then new ones, then the rest by when they're due.
     const rank = (s: Slip) => { const d = byId.get(s.id); return d ? (d.due <= now ? 0 : 2 + d.due / 1e15) : 1; };
     setOrder(pool.sort((a, b) => rank(a) - rank(b)).map((s) => s.id));
   }, [order, data, drills, all, which]);
 
+  /** "opening:w:Italian Game": slips from games where I had White in that opening family. */
+  function inOpening(s: Slip, key: string) {
+    const [, color, ...fam] = key.split(":");
+    const g = data!.reviewed.find((r) => r.game.id === s.gameId)?.game;
+    return !!g?.opening && g.userColor === color && openingFamily(g.opening) === fam.join(":");
+  }
+
   if (!data || !order) return <div className="center muted"><span className="spinner" /></div>;
   const slips = order.map((id) => all.find((s) => s.id === id)).filter((s): s is Slip => !!s);
-  const title = which === "due" ? "Today's repeats" : which === "all" ? "Puzzles from your games" : titleFor(slips[0]);
+  const title = which === "due" ? "Today's repeats" : which.startsWith("opening:") ? `Your slips in the ${which.split(":").slice(2).join(":")}` : which === "all" ? "Puzzles from your games" : titleFor(slips[0]);
 
   if (!slips.length || index >= slips.length) {
     return (

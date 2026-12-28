@@ -632,3 +632,5 @@ button.big { position: relative; font-size: 1.1rem; padding: 14px 28px; border-r
 /* A move tried in a review: the verdict, and Stockfish's reply. */
 .try-note { margin: 6px 0 0; font-weight: 600; }
 .try-note .spinner { width: 14px; height: 14px; margin-right: 6px; }
+.my-opening-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.my-opening-actions button { flex: 1 1 auto; min-height: 44px; }
