@@ -164,16 +164,23 @@ export function moveAccuracy(loss: number, s: ReviewSettings = REVIEW_SETTINGS):
   return Math.min(100, Math.max(0, a * Math.exp(-k * loss * 100) - b));
 }
 
-/** Average accuracy per player, leaving out book and forced moves. */
-export function gameAccuracy(plies: PlyInfo[], moves: MoveResult[]): { w: number | null; b: number | null } {
-  const sum = { w: 0, b: 0 }, n = { w: 0, b: 0 };
+/**
+ * Accuracy per player, leaving out book and forced moves: the average of the plain mean and the
+ * harmonic mean of the move accuracies (see settings).
+ */
+export function gameAccuracy(plies: PlyInfo[], moves: MoveResult[], s: ReviewSettings = REVIEW_SETTINGS): { w: number | null; b: number | null } {
+  const xs: Record<"w" | "b", number[]> = { w: [], b: [] };
   moves.forEach((m, i) => {
     if (m.label === "book" || m.label === "forced") return;
-    const side = plies[i].color;
-    sum[side] += m.accuracy;
-    n[side]++;
+    xs[plies[i].color].push(m.accuracy);
   });
-  return { w: n.w ? sum.w / n.w : null, b: n.b ? sum.b / n.b : null };
+  const of = (v: number[]) => {
+    if (!v.length) return null;
+    const mean = v.reduce((a, x) => a + x, 0) / v.length;
+    const harmonic = v.length / v.reduce((a, x) => a + 1 / Math.max(x, s.accuracy.harmonicFloor), 0);
+    return (mean + harmonic) / 2;
+  };
+  return { w: of(xs.w), b: of(xs.b) };
 }
 
 /** Count each label per player, for the summary table. */

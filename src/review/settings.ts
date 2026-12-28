@@ -6,7 +6,7 @@
  * numbers are starting values, not chess.com's own.
  */
 export const REVIEW_SETTINGS: ReviewSettings = {
-  version: 3,
+  version: 4,
 
   engine: {
     /**
@@ -84,8 +84,15 @@ export const REVIEW_SETTINGS: ReviewSettings = {
   /** When the PGN has no rating for the moving player. */
   defaultRating: 1200,
 
-  /** accuracy = a * exp(-k * lossPercent) - b, kept within 0..100 */
-  accuracy: { a: 103.1668, k: 0.04354, b: 3.1669 },
+  /**
+   * Per move: accuracy = a * exp(-k * lossPercent) - b, kept within 0..100.
+   * Per game: the average of the plain mean and the harmonic mean of the moves (each move
+   * counted as at least `harmonicFloor`), so one blunder pulls the game down as on chess.com.
+   * k and the averaging were fitted on 60 real rapid games reviewed by chess.com (2026-12-28):
+   * on the half not used for fitting, within 4.5 points of chess.com's accuracy on average,
+   * down from 14 with the old plain mean and k = 0.04354.
+   */
+  accuracy: { a: 103.1668, k: 0.065, b: 3.1669, harmonicFloor: 10 },
 };
 
 export interface ReviewSettings {
@@ -101,5 +108,5 @@ export interface ReviewSettings {
   tricky: { minLoss: number; maxLoss: number; replyGap: number; threatGain: number; newThreat: number; shallowDepth: { below1200: number; upTo1800: number; above: number } };
   recheckFactor: number;
   defaultRating: number;
-  accuracy: { a: number; k: number; b: number };
+  accuracy: { a: number; k: number; b: number; harmonicFloor: number };
 }

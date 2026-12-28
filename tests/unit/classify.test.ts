@@ -225,3 +225,15 @@ describe("the re-check at five times the nodes", () => {
     expect(label()).not.toBe("brilliant");
   });
 });
+
+describe("game accuracy", () => {
+  it("averages the mean and the harmonic mean, so one blunder pulls the game down", () => {
+    const plies = Array.from({ length: 10 }, () => ({ color: "w" })) as never;
+    const moves = (accs: number[]) => accs.map((accuracy) => ({ label: "good", accuracy })) as never;
+    expect(gameAccuracy(plies, moves(Array(10).fill(90))).w).toBeCloseTo(90);
+    const oneBlunder = gameAccuracy(plies, moves([...Array(9).fill(90), 5])).w!;
+    const mean = (9 * 90 + 5) / 10;
+    expect(oneBlunder).toBeLessThan(mean - 10);
+    expect(oneBlunder).toBeGreaterThan(40);
+  });
+});

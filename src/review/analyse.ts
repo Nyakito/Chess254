@@ -136,7 +136,7 @@ export function buildReview(
     positions,
     settingsVersion: settings.version,
     moves,
-    accuracy: gameAccuracy(game.plies, moves),
+    accuracy: gameAccuracy(game.plies, moves, settings),
   };
 }
 
