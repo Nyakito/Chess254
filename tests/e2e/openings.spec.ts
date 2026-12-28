@@ -194,3 +194,32 @@ test("at the end of a line, go deeper into the book's main continuation", async 
   await page.getByRole("button", { name: "Play it" }).click();
   await expect(trainer(page)).toContainText("Your move as White");
 });
+
+test("a line I already know: Redo doesn't wipe a slip from its grade", async ({ page }) => {
+  await page.goto("./#/openings/learn/caro-kann/1");
+  await page.getByRole("button", { name: "Play it" }).click();
+  for (const [f, t] of [["c7", "c6"], ["d7", "d5"]]) {
+    await expect(trainer(page)).toContainText("Your move as Black");
+    await move(page, f, t);
+  }
+  await expect(trainer(page)).toContainText("Stage 2 of 2", { timeout: 5000 });
+  await page.getByRole("button", { name: "Play it" }).click();
+  for (const [f, t] of [["c7", "c6"], ["d7", "d5"], ["c8", "f5"]]) {
+    await expect(trainer(page)).toContainText("Your move as Black");
+    await move(page, f, t);
+  }
+  await expect(page.getByTestId("line-result")).toContainText("All 3 moves right");
+  // Now it's a known line: one run, no stages.
+  await page.goto("./#/openings");
+  await page.goto("./#/openings/learn/caro-kann/1");
+  await expect(trainer(page)).toContainText("Your move as Black");
+  await expect(trainer(page)).not.toContainText("Stage");
+  await move(page, "c7", "c5"); // wrong
+  await expect(trainer(page)).toContainText("the book move is c6");
+  await page.getByRole("button", { name: "Redo" }).click();
+  for (const [f, t] of [["c7", "c6"], ["d7", "d5"], ["c8", "f5"]]) {
+    await expect(trainer(page)).toContainText("Your move as Black");
+    await move(page, f, t);
+  }
+  await expect(page.getByTestId("line-result")).toHaveText("Done, with 1 slip. It comes back soon.");
+});

@@ -115,6 +115,8 @@ export function LineTrainer({ moves: firstMoves, side, name: firstName, idea, wa
   const [showRight, setShowRight] = useState(false);
   const [watchPaused, setWatchPaused] = useState(false);
   const reported = useRef<Set<string>>(new Set());
+  /** Every slip since the line (or its deeper part) began: a Redo doesn't wipe them. */
+  const slips = useRef(0);
 
   const fen = played ? steps[played - 1].fenAfter : START;
   const last = played ? steps[played - 1] : null;
@@ -139,14 +141,15 @@ export function LineTrainer({ moves: firstMoves, side, name: firstName, idea, wa
       const key = moves;
       if (!reported.current.has(key)) {
         reported.current.add(key);
-        onDone(mistakes, moves === firstMoves ? undefined : { moves, name });
+        // A new line is graded on its last, full run; a line I knew on every slip, Redo or not.
+        onDone(staged ? mistakes : slips.current, moves === firstMoves ? undefined : { moves, name });
       }
       return;
     }
     if (steps[played].color === side) return;
     const t = setTimeout(() => { setPlayed(played + 1); sound(steps[played].san); }, played === 0 ? 700 : REPLY_MS);
     return () => clearTimeout(t);
-  }, [mode, played, steps, side, mistakes, onDone, target, atLineEnd, moves, firstMoves, name]);
+  }, [mode, played, steps, side, mistakes, onDone, target, atLineEnd, moves, firstMoves, name, staged]);
 
   // A clean stage goes deeper by itself.
   useEffect(() => {
@@ -163,7 +166,7 @@ export function LineTrainer({ moves: firstMoves, side, name: firstName, idea, wa
       sound(next.san);
       return true;
     }
-    if (!showRight) setMistakes(mistakes + 1);
+    if (!showRight) { setMistakes(mistakes + 1); slips.current++; }
     setShowRight(true);
     playMove("check");
     return "wrong";
@@ -184,6 +187,7 @@ export function LineTrainer({ moves: firstMoves, side, name: firstName, idea, wa
   /** Into a longer book line: its new moves become more stages. */
   function intoDeeper(d: Deeper) {
     const from = steps.length;
+    slips.current = 0;
     setMoves(d.moves);
     setName(d.name);
     setStage(stageEnds(lineMoves(d.moves), side).findIndex((e) => e > from));
@@ -195,6 +199,7 @@ export function LineTrainer({ moves: firstMoves, side, name: firstName, idea, wa
   }
   function watchAgain() { setMode("watch"); setSeen(0); setPlayed(0); setShowRight(false); }
 
+  const graded = staged ? mistakes : slips.current;
   const labels = moveLabels(steps);
   const myMoves = steps.slice(0, target).filter((s) => s.color === side).length;
   const newMine = steps.slice(target, ends[stage + 1] ?? target).filter((s) => s.color === side).length;
@@ -218,7 +223,7 @@ export function LineTrainer({ moves: firstMoves, side, name: firstName, idea, wa
           {mode === "stage" && <p data-testid="stage-result">{mistakes === 0
             ? `All ${myMoves} moves right. Going deeper: ${newMine} more move${newMine === 1 ? "" : "s"}…`
             : `${mistakes} slip${mistakes === 1 ? "" : "s"} in ${myMoves} moves. Redo the stage until it's clean, or carry on.`}</p>}
-          {mode === "done" && <p data-testid="line-result">{mistakes === 0 ? `All ${myMoves} moves right. It comes back in a few days.` : `Done, with ${mistakes} slip${mistakes === 1 ? "" : "s"}. It comes back soon.`}</p>}
+          {mode === "done" && <p data-testid="line-result">{graded === 0 ? `All ${myMoves} moves right. It comes back in a few days.` : `Done, with ${graded} slip${graded === 1 ? "" : "s"}. It comes back soon.`}</p>}
           {mode === "done" && deeper && <p className="small" data-testid="deeper">Go deeper: the book goes on {lineMoves(deeper.moves).length - steps.length} more moves, into the {deeper.name}.</p>}
           {idea && (mode !== "play" || played === 0) && <p className="muted small idea">{idea}</p>}
         </div>

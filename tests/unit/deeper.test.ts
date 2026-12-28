@@ -1,11 +1,13 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { lineMoves, stageEnds } from "../../src/components/LineTrainer";
 import { deeperLine, familySession } from "../../src/openings/deeper";
 import { COURSES } from "../../src/openings/courses";
-import type { OpeningLine } from "../../src/review/openings";
+import { buildOpeningLines } from "../../src/review/openings";
 
-const lines = JSON.parse(readFileSync("public/data/opening-lines.json", "utf8")) as OpeningLine[];
+// Built from the source files, as the app's build does (the JSON isn't committed).
+const dir = "data/openings";
+const lines = buildOpeningLines(readdirSync(dir).filter((f) => f.endsWith(".tsv")).sort().map((f) => readFileSync(`${dir}/${f}`, "utf8")));
 
 describe("stages", () => {
   it("teach two of my moves first, then two more each time, ending at the end of the line", () => {

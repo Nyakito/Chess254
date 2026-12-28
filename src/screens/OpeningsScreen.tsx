@@ -162,8 +162,8 @@ function useFindDeeper() {
   return useMemo(() => (lines ? (m: string) => deeperLine(lines, m) : undefined), [lines]);
 }
 
-/** Lichess puzzles from the opening phase, for after a line. */
-const OPENING_PUZZLES = { label: "Opening puzzles", go: () => navigate("puzzles/theme/opening") };
+/** Lichess puzzles from the opening phase of games (any opening), for after a line. */
+const OPENING_PUZZLES = { label: "Puzzles from the opening phase", go: () => navigate("puzzles/theme/opening") };
 
 /** A learning session: due lines first, then new ones. `which` is a course id or "due". */
 export function LearnScreen({ which, only }: { which: string; only?: number }) {
@@ -236,7 +236,7 @@ function Session({ queue, back, title }: { queue: SessionLine[]; back: string; t
         <p className="muted">{queue.length ? `${clean} of ${results.length} line${results.length === 1 ? "" : "s"} without a slip. Lines come back when they need repeating.` : "Every line you've learned is fresh. Come back later, or learn a new opening."}</p>
         <div className="row">
           {queue.length > 0 && <button onClick={() => { setIndex(0); setResults([]); }}>Go again</button>}
-          {queue.length > 0 && <button onClick={() => navigate("puzzles/theme/opening")}>Opening puzzles</button>}
+          {queue.length > 0 && <button onClick={() => navigate("puzzles/theme/opening")}>Opening-phase puzzles</button>}
           <button className="primary" onClick={() => goBack(back)}>Done</button>
         </div>
       </section>
