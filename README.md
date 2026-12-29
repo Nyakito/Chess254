@@ -56,32 +56,6 @@ Then learn from all your games together:
 
 Practice only: there are no live games and no matchmaking.
 
-## How it works
-
-Everything runs on the phone. The only network calls are to chess.com's public API, for your games and the club's ratings, and to this site, for puzzle files the first time they're used.
-
-```mermaid
-flowchart LR
-  CC[(chess.com<br>public API)] -- games, as PGN --> Sync
-  Share[Shared PGN<br>or .pgn file] --> Paste[Paste / open]
-  subgraph Phone [On the phone]
-    Sync[Sync] --> DB[(IndexedDB:<br>games, reviews, progress)]
-    Paste --> DB
-    DB --> Review[Review]
-    Review <-- positions / best lines --> SF[Stockfish<br>in a Web Worker]
-    Review --> DB
-    DB --> Insights[Patterns, time trouble,<br>weekly report, Progress]
-    Lessons[Puzzles, openings,<br>endgame and middlegame] <--> SF
-    Lessons --> DB
-    DB <--> Backup[Export / import<br>one JSON file]
-  end
-  Files[(Puzzle and opening files<br>bundled or cached)] --> Lessons
-```
-
-- **Sync** asks chess.com for new months of games when the app opens, at most once a minute, and never twice at the same time.
-- **Review** sends each position to Stockfish, which runs in a Web Worker so the screen never freezes. The raw engine results are stored, so changing a label threshold re-labels old reviews without running the engine again.
-- **One engine** is shared by the whole app. Searches queue up, and a game against the engine at a weaker level resets to full strength afterwards, so it can't weaken a review.
-
 ## Install
 
 **Android app:** download [`Chess254.apk`](https://github.com/Nyakito/Chess254/releases/latest/download/Chess254.apk) from the [latest release](https://github.com/Nyakito/Chess254/releases/latest), open it, and allow installing when Android asks. It doesn't need Chrome or the Play Store.
